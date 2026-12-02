@@ -13,6 +13,7 @@ package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.ParamValue;
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.function.NativeFunction;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -100,7 +101,12 @@ final class TemporalSnapshot {
         if (value instanceof ParamValue) {
             return value;
         }
-        if (value.get() instanceof List<?> items) {
+        var content = value.get();
+        if (content instanceof NativeFunction function) {
+            this.temporal = true;
+            return Value.of(NativeFunctions.materialize(function));
+        }
+        if (content instanceof List<?> items) {
             return items.stream().map(item -> item instanceof Value v ? value(v) : item).toList();
         }
         return value;
