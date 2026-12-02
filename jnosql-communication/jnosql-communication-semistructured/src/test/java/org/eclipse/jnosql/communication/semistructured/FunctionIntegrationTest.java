@@ -256,13 +256,12 @@ class FunctionIntegrationTest {
     }
 
     @Test
-    @DisplayName("should reject native assignments explicitly because they are not supported yet")
-    void shouldRejectNative() {
-        assertThatThrownBy(() -> update("UPDATE Person SET name = UPPER(other) WHERE id = :id"))
-                .isInstanceOf(QueryException.class).hasMessageContaining("Native function");
-        assertThatThrownBy(() -> update("UPDATE Person SET name = UPPER(name) WHERE id = :id"))
-                .isInstanceOf(QueryException.class);
-        Mockito.verifyNoInteractions(manager);
+    @DisplayName("should keep a native assignment as a structured function")
+    void shouldKeepNativeAssignmentStructured() {
+        update("UPDATE Person SET name = UPPER(other) WHERE id = :id").bind("id", 1).result();
+        var element = lastUpdate().sets().getFirst();
+        assertThat(element.name()).isEqualTo("name");
+        assertThat(element.value().get()).isInstanceOf(org.eclipse.jnosql.communication.function.NativeFunction.class);
     }
 
     @Test
