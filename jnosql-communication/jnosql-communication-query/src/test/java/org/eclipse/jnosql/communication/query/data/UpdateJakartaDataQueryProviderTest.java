@@ -15,11 +15,14 @@ import org.assertj.core.api.Assertions;
 import org.assertj.core.api.SoftAssertions;
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.query.NumberQueryValue;
+import org.eclipse.jnosql.communication.query.QueryPath;
+import org.eclipse.jnosql.communication.query.ValueType;
 import org.eclipse.jnosql.communication.query.StringQueryValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class UpdateJakartaDataQueryProviderTest {
@@ -176,60 +179,50 @@ class UpdateJakartaDataQueryProviderTest {
         });
     }
 
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error At Plus Operation In Update")
-    @ValueSource(strings = {"UPDATE Box SET length = length + ?1"})
-    void shouldReturnErrorAtPlusOperationInUpdate(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
+    @ParameterizedTest(name = "Should parse the calculated assignment {0}")
+    @DisplayName("Should translate the operators of an assignment into functions")
+    @CsvSource(delimiter = ';', value = {
+            "UPDATE Box SET length = length + ?1;ADD",
+            "UPDATE Box SET length = length - ?1;SUBTRACT",
+            "UPDATE Box SET length = length * ?1;MULTIPLY",
+            "UPDATE Box SET length = length / ?1;DIVIDE",
+            "UPDATE Box SET length = length || ?1;CONCAT"})
+    void shouldTranslateOperatorsInUpdate(String query, String operation) {
+        var item = updateParser.apply(query).set().get(0);
+
+        var function = (org.eclipse.jnosql.communication.query.Function) item.value().get();
+        SoftAssertions.assertSoftly(soft -> {
+            soft.assertThat(item.name()).isEqualTo("length");
+            soft.assertThat(item.value().type()).isEqualTo(ValueType.FUNCTION);
+            soft.assertThat(function.name()).isEqualTo(operation);
+            soft.assertThat(function.params()).hasSize(2);
+            soft.assertThat(function.params()[0]).isEqualTo(QueryPath.of("length"));
+            soft.assertThat(function.isNative()).isTrue();
+        });
     }
 
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error At Minus Operation In Update")
-    @ValueSource(strings = {"UPDATE Box SET length = length - ?1"})
-    void shouldReturnErrorAtMinusOperationInUpdate(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error At Multiply Operation In Update")
-    @ValueSource(strings = {"UPDATE Box SET length = length * ?1"})
-    void shouldReturnErrorAtMultiplyOperationInUpdate(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error At Div Operation In Update")
-    @ValueSource(strings = {"UPDATE Box SET length = length / ?1"})
-    void shouldReturnErrorAtDivOperationInUpdate(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error At Concat Operation In Update")
-    @ValueSource(strings = {"UPDATE Box SET length = length || ?1"})
-    void shouldReturnErrorAtConcatOperationInUpdate(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error When Have Parenthesis")
+    @ParameterizedTest(name = "Should parse the query {0}")
+    @DisplayName("Should keep an attribute reference in parentheses as the attribute")
     @ValueSource(strings = {"UPDATE Box SET length = (length)"})
-    void shouldReturnErrorWhenHaveParenthesis(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
+    void shouldUnwrapParenthesesInUpdate(String query) {
+        var item = updateParser.apply(query).set().get(0);
+
+        Assertions.assertThat(item.value()).isEqualTo(QueryPath.of("length"));
     }
 
-    @ParameterizedTest(name = "Should parser the query {0}")
-    @DisplayName("Should Return Error When Have Operation")
+    @ParameterizedTest(name = "Should parse the query {0}")
+    @DisplayName("Should parse several calculated assignments")
     @ValueSource(strings = {"UPDATE Coordinate SET x = :newX, y = y / :yDivisor WHERE id = :id"})
-    void shouldReturnErrorWhenHaveOperation(String query) {
-        Assertions.assertThatThrownBy(() -> updateParser.apply(query))
-                .isInstanceOf(UnsupportedOperationException.class);
+    void shouldParseMultipleCalculatedAssignments(String query) {
+        var items = updateParser.apply(query).set();
+
+        SoftAssertions.assertSoftly(soft -> {
+            soft.assertThat(items).hasSize(2);
+            soft.assertThat(items.get(0).value().type()).isEqualTo(ValueType.PARAMETER);
+            soft.assertThat(items.get(1).value().type()).isEqualTo(ValueType.FUNCTION);
+            soft.assertThat(((org.eclipse.jnosql.communication.query.Function) items.get(1).value().get()).name())
+                    .isEqualTo("DIVIDE");
+        });
     }
 
 }
