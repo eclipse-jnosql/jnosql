@@ -244,10 +244,21 @@ class CriteriaOperandTest {
         }
 
         @Test
-        @DisplayName("Should reject a comparison of attributes without a native function")
-        void shouldRejectFieldToField() {
+        @DisplayName("Should compare two attributes with a reference token")
+        void shouldCompareAttributes() {
+            var condition = CriteriaCondition.of(new CriteriaOperand.Attribute("a"), Condition.LESSER_THAN,
+                    new CriteriaOperand.Attribute("b"));
+            assertThat(condition.condition()).isEqualTo(Condition.LESSER_THAN);
+            assertThat(condition.element().name()).isEqualTo("a");
+            assertThat(condition.element().value().get())
+                    .isEqualTo(new org.eclipse.jnosql.communication.ReferenceToken("b"));
+        }
+
+        @Test
+        @DisplayName("Should reject a non comparison between attributes")
+        void shouldRejectLikeBetweenAttributes() {
             var attribute = new CriteriaOperand.Attribute("a");
-            assertThatThrownBy(() -> CriteriaCondition.of(attribute, Condition.EQUALS, attribute))
+            assertThatThrownBy(() -> CriteriaCondition.of(attribute, Condition.LIKE, attribute))
                     .isInstanceOf(QueryException.class);
         }
 

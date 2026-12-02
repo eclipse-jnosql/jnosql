@@ -12,6 +12,7 @@
 package org.eclipse.jnosql.communication.function;
 
 import org.eclipse.jnosql.communication.TypeSupplier;
+import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.Value;
 
 import java.math.BigDecimal;
@@ -30,11 +31,11 @@ import java.util.Locale;
  */
 final class DefaultEvaluableFunction implements EvaluableFunction {
 
-    private final StandardFunction function;
+    private final FunctionSignature function;
     private final List<FunctionArgument> arguments;
     private Value result;
 
-    DefaultEvaluableFunction(StandardFunction function, List<FunctionArgument> arguments) {
+    DefaultEvaluableFunction(FunctionSignature function, List<FunctionArgument> arguments) {
         this.function = function;
         this.arguments = List.copyOf(arguments);
     }
@@ -100,6 +101,26 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
             hasNull |= value == null;
             values[index] = value;
         }
+        if (function instanceof ScalarOperation operation) {
+            if (operation == ScalarOperation.LIKE && values[2] != null) {
+                // an invalid escape is rejected even when the other operands are null
+                LikePattern.requireEscape((String) values[2]);
+            }
+            return hasNull ? null : scalar(operation, values);
+        }
+        return standard((StandardFunction) function, values, hasNull);
+    }
+
+    private Object scalar(ScalarOperation operation, Object[] values) {
+        return switch (operation) {
+            case ADD, SUBTRACT, MULTIPLY, DIVIDE -> Arithmetic.binary(operation, (Number) values[0], (Number) values[1]);
+            case NEGATE, POSITIVE -> Arithmetic.unary(operation, (Number) values[0]);
+            case CONCAT -> ((String) values[0]).concat((String) values[1]);
+            case LIKE -> LikePattern.matches((String) values[0], (String) values[1], (String) values[2]);
+        };
+    }
+
+    private Object standard(StandardFunction standard, Object[] values, boolean hasNull) {
         Integer length = null;
         if (values.length == 2 && values[1] != null) {
             // a negative length is invalid even when the other argument is null
@@ -108,7 +129,7 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
         if (hasNull) {
             return null;
         }
-        return switch (function) {
+        return switch (standard) {
             case ABS -> abs((Number) values[0]);
             case LENGTH -> ((String) values[0]).codePointCount(0, ((String) values[0]).length());
             case LOWER -> ((String) values[0]).toLowerCase(Locale.ROOT);
@@ -124,7 +145,7 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
             return literal.value();
         }
         if (argument instanceof FunctionArgument.ValueArgument value) {
-            return value.value().get();
+            return notReference(value.value().get(), index);
         }
         if (argument instanceof FunctionArgument.EvaluableArgument nested) {
             return nested.function().get();
@@ -144,6 +165,14 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
         var nested = (FunctionArgument.NativeArgument) argument;
         throw new IllegalStateException(
                 "An evaluable function cannot evaluate the native function " + nested.function().name());
+    }
+
+    private Object notReference(Object value, int index) {
+        if (value instanceof ReferenceToken token) {
+            throw new IllegalStateException("An evaluable function cannot resolve the stored attribute "
+                    + token.value() + " in " + name() + " at position " + (index + 1));
+        }
+        return value;
     }
 
     // a length beyond the int range is clamped: it is larger than any string

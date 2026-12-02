@@ -48,7 +48,9 @@ public sealed interface CriteriaOperand {
     }
 
     /**
-     * An ordinary value, including parameters and evaluable functions.
+     * An ordinary value, including parameters and evaluable functions. A value holding a
+     * {@link org.eclipse.jnosql.communication.ReferenceToken} is the canonical form of a reference to another stored
+     * attribute, for example {@code stock < minimumStock}, and never a string literal; its name is the stored field.
      *
      * @param value the value
      */

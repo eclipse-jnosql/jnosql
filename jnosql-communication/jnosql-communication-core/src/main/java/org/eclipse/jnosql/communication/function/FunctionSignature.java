@@ -19,7 +19,8 @@ import java.util.Optional;
  * It describes the name, the parameters, the result and the null handling, and it performs
  * <em>structural</em> validation of the arguments.
  * <p>
- * The standard Jakarta Query functions are described by {@link StandardFunction}. The interface is open so that
+ * The standard Jakarta Query functions are described by {@link StandardFunction} and the internal operators by
+ * {@link ScalarOperation}. The interface is open so that
  * future functions can be described without extending that enumeration.
  *
  * <h2>Structural versus evaluation-time validation</h2>
@@ -102,7 +103,8 @@ public interface FunctionSignature {
         boolean compatible = switch (result) {
             case STRING -> type == ArgumentType.STRING;
             case INTEGER -> type == ArgumentType.INTEGER || type == ArgumentType.NUMERIC;
-            case SAME_AS_ARGUMENT -> type == ArgumentType.NUMERIC || type == ArgumentType.INTEGER;
+            case SAME_AS_ARGUMENT, NUMERIC -> type == ArgumentType.NUMERIC || type == ArgumentType.INTEGER;
+            case BOOLEAN -> false;
         };
         if (!compatible) {
             throw invalid(index, type, "the result of " + nested.name() + " (" + result + ")");

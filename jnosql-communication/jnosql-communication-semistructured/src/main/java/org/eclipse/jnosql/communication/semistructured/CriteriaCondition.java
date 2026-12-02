@@ -14,6 +14,7 @@ package org.eclipse.jnosql.communication.semistructured;
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.QueryException;
 import org.eclipse.jnosql.communication.TypeReference;
+import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.Value;
 
 import java.util.ArrayList;
@@ -266,7 +267,8 @@ public final class CriteriaCondition {
      * Supported conditions are EQUALS, GREATER_THAN, GREATER_EQUALS_THAN, LESSER_THAN and LESSER_EQUALS_THAN with any
      * attribute, value or function operands, and LIKE, IN and BETWEEN with an attribute or function on the left and a
      * value on the right. A value cannot be the left operand, and a predicate with no function must be an attribute
-     * compared with a value (field-to-field comparison is not supported). Negation (NOT EQUALS, IS NULL and so on)
+     * compared with a value or, for the comparison conditions only, with another attribute. The latter is
+     * represented as an element whose value is a {@link ReferenceToken} naming the stored field. Negation (NOT EQUALS, IS NULL and so on)
      * is expressed with {@link #negate()} or an equality with a null value, as for ordinary predicates.
      * This only represents the predicate; executing a native function is the responsibility of the database driver.
      *
@@ -281,6 +283,9 @@ public final class CriteriaCondition {
         Objects.requireNonNull(left, "left is required");
         Objects.requireNonNull(condition, "condition is required");
         Objects.requireNonNull(right, "right is required");
+        if (left instanceof CriteriaOperand.Attribute attribute && right instanceof CriteriaOperand.Attribute other) {
+            return attributeComparison(attribute, condition, other);
+        }
         if (left instanceof CriteriaOperand.Attribute attribute && right instanceof CriteriaOperand.Constant constant) {
             return fromElement(Element.of(attribute.name(), constant.value()), condition);
         }
@@ -309,6 +314,16 @@ public final class CriteriaCondition {
                     + " is not supported with a native function operand: " + left + " " + condition + " " + right);
         }
         return new CriteriaCondition(left, condition, right, false);
+    }
+
+    private static CriteriaCondition attributeComparison(CriteriaOperand.Attribute left, Condition condition,
+                                                         CriteriaOperand.Attribute right) {
+        return switch (condition) {
+            case EQUALS, GREATER_THAN, GREATER_EQUALS_THAN, LESSER_THAN, LESSER_EQUALS_THAN ->
+                    new CriteriaCondition(Element.of(left.name(), new ReferenceToken(right.name())), condition);
+            default -> throw new QueryException("The condition " + condition
+                    + " is not supported between two attributes: " + left + " " + condition + " " + right);
+        };
     }
 
     private static CriteriaCondition fromElement(Element element, Condition condition) {

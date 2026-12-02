@@ -186,12 +186,27 @@ public interface DatabaseManager extends AutoCloseable {
      *
      * <p>Non-matching entities are ignored and do not cause an error.</p>
      *
+     * <p>Assignments are validated before any entity is selected or modified. A literal, a bound parameter and an
+     * evaluable function such as {@code :quantity + 10} or {@code UPPER(:name)} are supported, because they are
+     * ordinary values. An assignment that needs the database to compute it, a
+     * {@link org.eclipse.jnosql.communication.ReferenceToken} such as {@code SET stock = minimumStock} or a
+     * {@link org.eclipse.jnosql.communication.function.NativeFunction} such as {@code SET stock = stock - 1},
+     * is rejected, since this implementation never evaluates expressions over retrieved entities. This read, modify
+     * and write sequence is not atomic.</p>
+     *
+     * <p>A driver that overrides this method to support calculated assignments must translate them natively, and
+     * should evaluate every assignment against the state of the entity before the update, since the order of
+     * assignments that reference attributes modified by the same update is not defined. A driver that does not
+     * support them must reject the update before changing any entity.</p>
+     *
      * @param query the query used to select entities to update
      * @return the updated entities
      * @throws NullPointerException if the query is null
+     * @throws UnsupportedOperationException if an assignment requires native database execution
      */
     default Iterable<CommunicationEntity> update(UpdateQuery query) {
         Objects.requireNonNull(query, "query is required");
+        query.set().forEach(Assignments::requireSupported);
         var entities = this.select(query.toSelectQuery());
         return entities.peek(e -> e.addAll(query.set())).map(this::update).toList();
     }
