@@ -262,10 +262,13 @@ class ConditionsNativeFunctionTest {
         }
 
         @Test
-        @DisplayName("Should reject an evaluable function against an attribute on the left")
-        void shouldRejectEvaluableOnTheLeft() {
-            assertThatThrownBy(() -> select("FROM Person WHERE UPPER('a') = name").result())
-                    .isInstanceOf(QueryException.class).hasMessageContaining("left operand");
+        @DisplayName("Should accept an evaluable function against an attribute on the left by mirroring it")
+        void shouldAcceptEvaluableOnTheLeft() {
+            select("FROM Person WHERE UPPER('a') < name").result();
+            var condition = lastSelectCondition();
+            assertThat(condition.condition()).isEqualTo(Condition.GREATER_THAN);
+            assertThat(condition.element().name()).isEqualTo("name");
+            assertThat(condition.element().value().get()).isEqualTo("A");
         }
 
         @ParameterizedTest(name = "{0}")
@@ -651,13 +654,10 @@ class ConditionsNativeFunctionTest {
         }
 
         @Test
-        @DisplayName("Should reject a native assignment without running anything")
-        void shouldRejectNativeAssignment() {
-            assertThatThrownBy(() -> new UpdateQueryParser().prepare(
-                    "UPDATE Person SET name = UPPER(name) WHERE id = :id",
-                    manager, CommunicationObserverParser.EMPTY))
-                    .isInstanceOf(QueryException.class)
-                    .hasMessageContaining("Native function");
+        @DisplayName("Should prepare a native assignment without running anything")
+        void shouldPrepareNativeAssignment() {
+            new UpdateQueryParser().prepare("UPDATE Person SET name = UPPER(name) WHERE id = :id",
+                    manager, CommunicationObserverParser.EMPTY);
             Mockito.verifyNoInteractions(manager);
         }
     }
