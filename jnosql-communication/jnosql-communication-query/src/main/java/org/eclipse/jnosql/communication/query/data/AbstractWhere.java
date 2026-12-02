@@ -200,18 +200,35 @@ abstract class AbstractWhere extends AbstractJDQLProvider {
         if (ctx.input_parameter() != null) {
             return DefaultQueryValue.of(ctx.input_parameter().getText());
         }
-        return StringQueryValue.of(unquote(ctx.STRING(0).getText()));
+        return StringQueryValue.of(decode(ctx.STRING(0).getText(), false));
     }
 
     private static QueryValue<?> escapeCharacter(JDQLParser.Escaped_patternContext ctx) {
-        var text = unquote(ctx.STRING(ctx.STRING().size() - 1).getText());
+        var text = decode(ctx.STRING(ctx.STRING().size() - 1).getText(), true);
         if (text.codePointCount(0, text.length()) != 1) {
             throw new QueryException("The LIKE escape must be a single character but was '" + text + "'");
         }
         return StringQueryValue.of(text);
     }
 
-    private static String unquote(String literal) {
-        return literal.substring(1, literal.length() - 1);
+    // A doubled single quote stands for one quote. Backslash sequences are decoded only for the escape character,
+    // because inside a pattern a backslash may itself be the LIKE escape.
+    private static String decode(String literal, boolean backslashes) {
+        var content = literal.substring(1, literal.length() - 1);
+        var decoded = new StringBuilder(content.length());
+        boolean single = literal.charAt(0) == '\'';
+        for (int index = 0; index < content.length(); index++) {
+            char current = content.charAt(index);
+            boolean hasNext = index + 1 < content.length();
+            if (single && current == '\'' && hasNext && content.charAt(index + 1) == '\'') {
+                decoded.append(current);
+                index++;
+            } else if (backslashes && current == '\\' && hasNext) {
+                decoded.append(content.charAt(++index));
+            } else {
+                decoded.append(current);
+            }
+        }
+        return decoded.toString();
     }
 }
