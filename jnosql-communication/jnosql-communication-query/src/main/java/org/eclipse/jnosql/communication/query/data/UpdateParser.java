@@ -51,16 +51,8 @@ public final class UpdateParser extends AbstractWhere implements Function<String
         super.exitUpdate_item(ctx);
         String name = ctx.state_field_path_expression().getText();
         var scalarContext = ctx.scalar_expression();
-        if (isArithmeticOperation(scalarContext)) {
-            throw new UnsupportedOperationException("Eclipse JNoSQL does not support arithmetic operations in the UPDATE clause: " + scalarContext.getText());
-        }
-        if (hasParenthesis(scalarContext)) {
-            throw new UnsupportedOperationException("Eclipse JNoSQL does not support parenthesis in the UPDATE clause: " + scalarContext.getText());
-        }
         if (scalarContext != null) {
-            var primaryExpression = scalarContext.primary_expression();
-            var value = PrimaryFunction.INSTANCE.apply(primaryExpression);
-            items.add(JDQLUpdateItem.of(name, value));
+            items.add(JDQLUpdateItem.of(name, ScalarFunction.INSTANCE.apply(scalarContext)));
         } else {
             items.add(JDQLUpdateItem.of(name, NullQueryValue.INSTANCE));
         }
@@ -78,19 +70,4 @@ public final class UpdateParser extends AbstractWhere implements Function<String
     ParserRuleContext getTree(JDQLParser parser) {
         return parser.update_statement();
     }
-
-    private static boolean isArithmeticOperation(JDQLParser.Scalar_expressionContext scalarContext) {
-        return Objects.nonNull(scalarContext)
-                && (Objects.nonNull(scalarContext.MUL())
-                || Objects.nonNull(scalarContext.DIV())
-                || Objects.nonNull(scalarContext.PLUS())
-                || Objects.nonNull(scalarContext.MINUS())
-                || Objects.nonNull(scalarContext.CONCAT()));
-    }
-    private boolean hasParenthesis(JDQLParser.Scalar_expressionContext scalarContext) {
-        return Objects.nonNull(scalarContext)
-                && (Objects.nonNull(scalarContext.LPAREN())
-                || Objects.nonNull(scalarContext.RPAREN()));
-    }
-
 }
