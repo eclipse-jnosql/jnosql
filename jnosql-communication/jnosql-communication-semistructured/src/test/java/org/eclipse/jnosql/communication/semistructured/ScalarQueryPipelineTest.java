@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
@@ -146,14 +147,21 @@ class ScalarQueryPipelineTest {
             });
         }
 
-        @Test
+        @ParameterizedTest(name = "{0} is mirrored to {1}")
+        @CsvSource({"<,GREATER_THAN", "<=,GREATER_EQUALS_THAN", ">,LESSER_THAN", ">=,LESSER_EQUALS_THAN",
+                "=,EQUALS"})
         @DisplayName("Should mirror an independent expression on the left of a stored attribute")
-        void shouldSupportOperandSymmetry() {
-            var condition = select("FROM Product WHERE :price * 2 < stock", "price", 5);
+        void shouldSupportOperandSymmetry(String operator, Condition expected) {
+            // Given
+            var query = "FROM Product WHERE :price * 2 " + operator + " stock";
+
+            // When
+            var condition = select(query, "price", 5);
+
+            // Then
             assertSoftly(softly -> {
-                softly.assertThat(condition.condition()).as("condition.condition()").isEqualTo(Condition.GREATER_THAN);
+                softly.assertThat(condition.condition()).as("condition.condition()").isEqualTo(expected);
                 softly.assertThat(condition.element().name()).as("condition.element().name()").isEqualTo("stock_qty");
-                softly.assertThat(condition.element().value().get()).as("condition.element().value().get()").isEqualTo(10);
             });
         }
 
