@@ -40,7 +40,8 @@ comparison_expression : scalar_expression comparison_operator scalar_expression;
 comparison_operator : EQ | GT | GTEQ | LT | LTEQ | NEQ;
 
 between_expression : scalar_expression NOT? BETWEEN scalar_expression AND scalar_expression;
-like_expression : scalar_expression NOT? LIKE (STRING | input_parameter);
+like_expression : scalar_expression NOT? LIKE escaped_pattern;
+escaped_pattern : (STRING | input_parameter) (ESCAPE STRING)?;
 
 in_expression : state_field_path_expression NOT? IN  ( LPAREN in_item (COMMA in_item)* RPAREN | input_parameter);
 in_item : literal | enum_literal | input_parameter; // could simplify to just literal
@@ -51,10 +52,9 @@ scalar_expression
     // highest to lowest precedence
     : LPAREN scalar_expression RPAREN
     | primary_expression
-    | scalar_expression MUL scalar_expression
-    | scalar_expression DIV scalar_expression
-    | scalar_expression PLUS scalar_expression
-    | scalar_expression MINUS scalar_expression
+    | (PLUS | MINUS) scalar_expression
+    | scalar_expression (MUL | DIV) scalar_expression
+    | scalar_expression (PLUS | MINUS) scalar_expression
     | scalar_expression CONCAT scalar_expression
     ;
 
@@ -81,7 +81,7 @@ special_expression
 
 state_field_path_expression : identifier (DOT identifier)* | FULLY_QUALIFIED_IDENTIFIER | FUNCTION_ID;
 
-identifier : IDENTIFIER | ABS | LENGTH | LOWER | UPPER | LEFT | RIGHT;
+identifier : IDENTIFIER | ABS | LENGTH | LOWER | UPPER | LEFT | RIGHT | ESCAPE;
 
 entity_name : identifier; // no ambiguity
 
@@ -89,7 +89,7 @@ enum_literal : IDENTIFIER (DOT IDENTIFIER)* | FULLY_QUALIFIED_IDENTIFIER; // amb
 
 input_parameter : COLON identifier | QUESTION INTEGER;
 
-literal : STRING | INTEGER | DOUBLE;
+literal : STRING | MINUS? INTEGER | MINUS? DOUBLE;
 
 // Tokens defined to be case-insensitive using character classes
 SELECT          : [sS][eE][lL][eE][cC][tT];
@@ -113,6 +113,7 @@ AND             : [aA][nN][dD];
 OR              : [oO][rR];
 BETWEEN         : [bB][eE][tT][wW][eE][eE][nN];
 LIKE            : [lL][iI][kK][eE];
+ESCAPE          : [eE][sS][cC][aA][pP][eE];
 THIS            : [tT][hH][iI][sS];
 ABS             : [aA][bB][sS];
 LENGTH          : [lL][eE][nN][gG][tT][hH];
@@ -151,8 +152,8 @@ FULLY_QUALIFIED_IDENTIFIER : [a-zA-Z_][a-zA-Z0-9_]* (DOT [a-zA-Z_][a-zA-Z0-9_]*)
 IDENTIFIER                 : [a-zA-Z_][a-zA-Z0-9_]*;
 STRING                     : '\'' ( ~('\'' | '\\') | '\\' . | '\'\'' )* '\''  // single quoted strings with embedded single quotes handled
                           | '"' ( ~["\\] | '\\' . )* '"' ;  // double quoted strings
-INTEGER                    : '-'?[0-9]+;
-DOUBLE                     : '-'?[0-9]+'.'[0-9]* | '-'?'.'[0-9]+;
+INTEGER                    : [0-9]+;
+DOUBLE                     : [0-9]+'.'[0-9]* | '.'[0-9]+;
 
 // Whitespace and Comments
 WS              : [ \t\r\n]+ -> skip ;
