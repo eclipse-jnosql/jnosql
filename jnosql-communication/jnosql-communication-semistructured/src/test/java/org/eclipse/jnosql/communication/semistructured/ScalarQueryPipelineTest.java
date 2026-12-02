@@ -13,6 +13,7 @@ package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.ReferenceToken;
+import org.eclipse.jnosql.communication.Value;
 import org.eclipse.jnosql.communication.function.FunctionArgument;
 import org.eclipse.jnosql.communication.function.NativeFunction;
 import org.junit.jupiter.api.BeforeEach;
@@ -162,6 +163,29 @@ class ScalarQueryPipelineTest {
             assertSoftly(softly -> {
                 softly.assertThat(condition.condition()).as("condition.condition()").isEqualTo(expected);
                 softly.assertThat(condition.element().name()).as("condition.element().name()").isEqualTo("stock_qty");
+            });
+        }
+
+        @Test
+        @DisplayName("Should mirror an independent expression against a stored expression")
+        void shouldMirrorAgainstStoredExpression() {
+            var condition = select("FROM Product WHERE :price * 2 < stock * quantity", "price", 5);
+            var function = ((CriteriaOperand.Function) condition.leftOperand()).function();
+            assertSoftly(softly -> {
+                softly.assertThat(condition.condition()).as("condition.condition()").isEqualTo(Condition.GREATER_THAN);
+                softly.assertThat(function.name()).as("function.name()").isEqualTo("MULTIPLY");
+            });
+        }
+
+        @Test
+        @DisplayName("Should map the attributes and keep the native expression of a BETWEEN bound")
+        void shouldConvertBetweenBounds() {
+            var condition = select("FROM Product WHERE price BETWEEN minimumStock + 1 AND stock");
+            var bounds = (java.util.List<?>) condition.element().value().get();
+            assertSoftly(softly -> {
+                softly.assertThat(condition.element().name()).as("name").isEqualTo("unit_price");
+                softly.assertThat(((Value) bounds.get(0)).get()).as("lower").isInstanceOf(NativeFunction.class);
+                softly.assertThat(bounds.get(1)).as("upper").isEqualTo(new ReferenceToken("stock_qty"));
             });
         }
 
