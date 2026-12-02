@@ -118,7 +118,7 @@ public non-sealed interface EvaluableFunction extends Function, Value {
     static EvaluableFunction of(String name, FunctionArgument... arguments) {
         java.util.Objects.requireNonNull(name, "name is required");
         java.util.Objects.requireNonNull(arguments, "arguments are required");
-        StandardFunction function = StandardFunction.find(name).orElseThrow(() ->
+        FunctionSignature function = FunctionSignatures.find(name).orElseThrow(() ->
                 new IllegalArgumentException("Unsupported evaluable function: " + name));
         java.util.List<FunctionArgument> copy = java.util.List.of(arguments);
         function.validate(copy);
