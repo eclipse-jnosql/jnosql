@@ -36,15 +36,7 @@ enum PrimaryFunction implements Function<JDQLParser.Primary_expressionContext, Q
     @Override
     public QueryValue<?> apply(JDQLParser.Primary_expressionContext context) {
         if (context.literal() != null) {
-            var literal = context.literal();
-            if (literal.STRING() != null) {
-                String text = literal.STRING().getText();
-                return StringQueryValue.of(text.substring(1, text.length() - 1));
-            } else if (literal.INTEGER() != null) {
-                return NumberQueryValue.of(Integer.valueOf(literal.INTEGER().getText()));
-            } else if (literal.DOUBLE() != null) {
-                return NumberQueryValue.of(Double.valueOf(literal.DOUBLE().getText()));
-            }
+            return literal(context.literal());
         } else if (context.input_parameter() != null) {
             return DefaultQueryValue.of(context.input_parameter().getText());
         } else if (context.special_expression() != null) {
@@ -66,7 +58,7 @@ enum PrimaryFunction implements Function<JDQLParser.Primary_expressionContext, Q
             var functionExpression = context.function_expression();
             var functionName = FunctionType.from(functionExpression);
             var params = functionExpression.scalar_expression().stream()
-                    .map(this::processScalar)
+                    .map(ScalarFunction.INSTANCE)
                     .toArray();
             return new FunctionQueryValue(new DefaultFunction(functionName, params));
         } else if (context.enum_literal() != null) {
@@ -86,13 +78,14 @@ enum PrimaryFunction implements Function<JDQLParser.Primary_expressionContext, Q
         throw new UnsupportedOperationException("The primary expression is not supported yet: " + context.getText());
     }
 
-    private Object processScalar(JDQLParser.Scalar_expressionContext context) {
-        if (context.primary_expression() != null) {
-            return apply(context.primary_expression());
+    static QueryValue<?> literal(JDQLParser.LiteralContext literal) {
+        var sign = literal.MINUS() != null ? "-" : "";
+        if (literal.STRING() != null) {
+            String text = literal.STRING().getText();
+            return StringQueryValue.of(text.substring(1, text.length() - 1));
+        } else if (literal.INTEGER() != null) {
+            return NumberQueryValue.of(Integer.valueOf(sign + literal.INTEGER().getText()));
         }
-        if (context.LPAREN() != null && context.scalar_expression().size() == 1) {
-            return processScalar(context.scalar_expression(0));
-        }
-        throw new UnsupportedOperationException("Arithmetic expressions in function arguments are not supported yet: " + context.getText());
+        return NumberQueryValue.of(Double.valueOf(sign + literal.DOUBLE().getText()));
     }
 }
