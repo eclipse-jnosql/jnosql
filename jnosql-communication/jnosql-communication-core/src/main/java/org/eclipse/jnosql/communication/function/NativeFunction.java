@@ -47,7 +47,7 @@ public non-sealed interface NativeFunction extends Function {
      * Creates a native function after structural validation. The arguments are defensively copied, and no
      * argument is evaluated.
      * <p>
-     * Standard functions are validated against their {@link StandardFunction} signature; other names are
+     * Standard functions and {@link ScalarOperation operations} are validated against their signature; other names are
      * accepted with any arguments.
      *
      * @param name      the function name
@@ -64,7 +64,7 @@ public non-sealed interface NativeFunction extends Function {
             throw new IllegalArgumentException("the function name must not be blank");
         }
         List<FunctionArgument> copy = List.of(arguments);
-        StandardFunction.find(name).ifPresent(signature -> signature.validate(copy));
+        FunctionSignatures.find(name).ifPresent(signature -> signature.validate(copy));
         requireNative(copy);
         return new DefaultNativeFunction(name, copy);
     }
