@@ -187,6 +187,20 @@ class ScalarExpressionParserTest {
             });
         }
 
+        @Test
+        @DisplayName("Should accept a quote written as two quotes as the escape character")
+        void shouldDecodeDoubledQuoteEscape() {
+            var condition = where("code LIKE 'it''s' ESCAPE ''''");
+            assertThat(show(condition.leftOperand())).isEqualTo("LIKE(@code, 'it's', ''')");
+        }
+
+        @Test
+        @DisplayName("Should accept an escaped backslash as the escape character")
+        void shouldDecodeBackslashEscape() {
+            var condition = where("code LIKE '50\\%' ESCAPE '\\\\'");
+            assertThat(show(condition.leftOperand())).isEqualTo("LIKE(@code, '50\\%', '\\')");
+        }
+
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"code LIKE 'a' ESCAPE 'ab'", "code LIKE 'a' ESCAPE ''"})
         @DisplayName("Should reject an escape that is not one character")
