@@ -14,6 +14,7 @@ package org.eclipse.jnosql.communication.function;
 import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.Value;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -26,7 +27,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.eclipse.jnosql.communication.function.FunctionArgument.literal;
 
 @DisplayName("The internal scalar operations")
@@ -71,30 +75,8 @@ class ScalarOperationTest {
                 Arguments.of("POSITIVE", 3.5f, null, 3.5f));
     }
 
-    @ParameterizedTest(name = "{0}({1}, {2}) = {3}")
-    @MethodSource("arithmetic")
-    @DisplayName("Should evaluate with Java numeric promotion without converting everything to double")
-    void shouldEvaluateArithmetic(String name, Object first, Object second, Object expected) {
-        var result = second == null ? eval(name, first) : eval(name, first, second);
-        assertThat(result).isEqualTo(expected).isExactlyInstanceOf(expected.getClass());
-    }
-
-    @Test
-    @DisplayName("Should keep exact decimal precision")
-    void shouldKeepDecimalPrecision() {
-        assertThat((BigDecimal) eval("DIVIDE", BigDecimal.ONE, new BigDecimal("3")))
-                .isEqualByComparingTo(new BigDecimal("0.3333333333333333333333333333333333"));
-    }
-
-    @ParameterizedTest(name = "{0} by zero")
-    @ValueSource(strings = {"DIVIDE"})
-    @DisplayName("Should reject an integer or decimal division by zero and follow IEEE for floating point")
-    void shouldHandleDivisionByZero(String name) {
-        assertThatThrownBy(() -> eval(name, 1, 0)).isInstanceOf(ArithmeticException.class);
-        assertThatThrownBy(() -> eval(name, 1L, 0L)).isInstanceOf(ArithmeticException.class);
-        assertThatThrownBy(() -> eval(name, BigDecimal.ONE, BigDecimal.ZERO)).isInstanceOf(ArithmeticException.class);
-        assertThat(eval(name, 1.0d, 0)).isEqualTo(Double.POSITIVE_INFINITY);
-        assertThat((Double) eval(name, 0.0d, 0)).isNaN();
+    static Stream<Arguments> exactDivisions() {
+        return Stream.of(Arguments.of(1, 0), Arguments.of(1L, 0L), Arguments.of(BigDecimal.ONE, BigDecimal.ZERO));
     }
 
     static Stream<Arguments> overflow() {
@@ -104,45 +86,6 @@ class ScalarOperationTest {
                 Arguments.of("MULTIPLY", Long.MAX_VALUE, 2L));
     }
 
-    @ParameterizedTest(name = "{0}({1}, {2}) overflows")
-    @MethodSource("overflow")
-    @DisplayName("Should reject an overflow instead of wrapping around")
-    void shouldRejectOverflow(String name, Object first, Object second) {
-        assertThatThrownBy(() -> eval(name, first, second)).isInstanceOf(ArithmeticException.class);
-    }
-
-    @Test
-    @DisplayName("Should reject the overflow of negating the minimum value")
-    void shouldRejectNegateOverflow() {
-        assertThatThrownBy(() -> eval("NEGATE", Integer.MIN_VALUE)).isInstanceOf(ArithmeticException.class);
-    }
-
-    @Test
-    @DisplayName("Should propagate NaN and infinity in floating point and reject them for BigDecimal")
-    void shouldHandleNaNAndInfinity() {
-        assertThat((Double) eval("ADD", Double.NaN, 1)).isNaN();
-        assertThat(eval("MULTIPLY", Double.POSITIVE_INFINITY, 2)).isEqualTo(Double.POSITIVE_INFINITY);
-        assertThatThrownBy(() -> eval("ADD", Double.NaN, BigDecimal.ONE)).isInstanceOf(ArithmeticException.class);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"})
-    @DisplayName("Should return null when any operand is null")
-    void shouldPropagateNull(String name) {
-        assertThat(eval(name, null, 1)).isNull();
-        assertThat(eval(name, 1, null)).isNull();
-        assertThat(eval("NEGATE", new Object[]{null})).isNull();
-        assertThat(eval("POSITIVE", new Object[]{null})).isNull();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"})
-    @DisplayName("Should not convert strings or other objects to numbers")
-    void shouldRejectInvalidArguments(String name) {
-        assertThatThrownBy(() -> eval(name, "1", 2)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> eval(name, 1, true)).isInstanceOf(IllegalArgumentException.class);
-    }
-
     static Stream<Arguments> concat() {
         return Stream.of(
                 Arguments.of("a", "b", "ab"),
@@ -150,21 +93,6 @@ class ScalarOperationTest {
                 Arguments.of("a", "", "a"),
                 Arguments.of("", "", ""),
                 Arguments.of("\u00e7\uD83D\uDE00", "\u00e3", "\u00e7\uD83D\uDE00\u00e3"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("concat")
-    @DisplayName("Should concatenate strings")
-    void shouldConcat(String first, String second, String expected) {
-        assertThat(eval("CONCAT", first, second)).isEqualTo(expected);
-    }
-
-    @Test
-    @DisplayName("Should propagate null and reject non string operands in a concatenation")
-    void shouldRejectInvalidConcat() {
-        assertThat(eval("CONCAT", null, "a")).isNull();
-        assertThat(eval("CONCAT", "a", null)).isNull();
-        assertThatThrownBy(() -> eval("CONCAT", "a", 1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     static Stream<Arguments> like() {
@@ -184,88 +112,6 @@ class ScalarOperationTest {
                 Arguments.of("a.c", "a.c", "!", true),
                 Arguments.of("abc", "a.c", "!", false),
                 Arguments.of("a%c", "a\u00e7%c", "\u00e7", true));
-    }
-
-    @ParameterizedTest(name = "{0} LIKE {1} ESCAPE {2} = {3}")
-    @MethodSource("like")
-    @DisplayName("Should match with wildcards and an escape character")
-    void shouldMatchLike(String text, String pattern, String escape, boolean expected) {
-        assertThat(eval("LIKE", text, pattern, escape)).isEqualTo(expected);
-    }
-
-    @ParameterizedTest(name = "escape [{0}]")
-    @ValueSource(strings = {"", "ab", "_", "%"})
-    @DisplayName("Should reject an invalid escape character")
-    void shouldRejectInvalidEscape(String escape) {
-        assertThatThrownBy(() -> eval("LIKE", "abc", "a%", escape)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> eval("LIKE", null, "a%", escape)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @ParameterizedTest(name = "pattern [{0}]")
-    @ValueSource(strings = {"a!", "a!b"})
-    @DisplayName("Should reject a dangling or meaningless escape in the pattern")
-    void shouldRejectInvalidPattern(String pattern) {
-        assertThatThrownBy(() -> eval("LIKE", "abc", pattern, "!")).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    @DisplayName("Should return null, the unknown truth value, when the value or the pattern is null")
-    void shouldReturnUnknownForNull() {
-        assertThat(eval("LIKE", null, "a%", "!")).isNull();
-        assertThat(eval("LIKE", "abc", null, "!")).isNull();
-    }
-
-    @Test
-    @DisplayName("Should keep the six standard functions and not expose the operations as public syntax")
-    void shouldKeepStandardFunctions() {
-        assertThat(StandardFunction.values()).hasSize(6);
-        assertThat(eval("ABS", -2)).isEqualTo(2);
-    }
-
-    @Test
-    @DisplayName("Should compose recursively with standard functions")
-    void shouldCompose() {
-        var sum = FunctionArgument.function(EvaluableFunction.of("ADD", literal(1), literal(2)));
-        assertThat(EvaluableFunction.of("LEFT", literal("abcdef"), sum).get()).isEqualTo("abc");
-        var concat = FunctionArgument.function(EvaluableFunction.of("CONCAT", literal("a"), literal("b")));
-        assertThat(EvaluableFunction.of("UPPER", concat).get()).isEqualTo("AB");
-    }
-
-    @Test
-    @DisplayName("Should evaluate lazily and memoize the result")
-    void shouldBeLazyAndMemoized() {
-        var counter = new AtomicInteger();
-        Value lazy = new CountingValue(counter, 2);
-        var function = EvaluableFunction.of("ADD", new FunctionArgument.ValueArgument(lazy), literal(1));
-
-        assertThat(counter).hasValue(0);
-        assertThat(function.get()).isEqualTo(3);
-        assertThat(function.get()).isEqualTo(3);
-        assertThat(function.get(Integer.class)).isEqualTo(3);
-        assertThat(counter).hasValue(1);
-    }
-
-    @Test
-    @DisplayName("Should classify a function with an attribute as native and never evaluate a reference")
-    void shouldClassify() {
-        var attribute = new FunctionArgument.AttributePath("price");
-        var nativeFunction = NativeFunction.of("MULTIPLY", attribute, literal(2));
-        assertThat(nativeFunction.name()).isEqualTo("MULTIPLY");
-        assertThat(nativeFunction.arguments()).hasSize(2);
-
-        var reference = new FunctionArgument.ValueArgument(Value.of(new ReferenceToken("price")));
-        assertThatThrownBy(() -> EvaluableFunction.of("ADD", reference, literal(1)).get())
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    @DisplayName("Should validate the argument count and types")
-    void shouldValidateArguments() {
-        assertThatThrownBy(() -> EvaluableFunction.of("ADD", literal(1))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> EvaluableFunction.of("NEGATE", literal(1), literal(2)))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> EvaluableFunction.of("LIKE", literal("a"), literal("b")))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private record CountingValue(AtomicInteger counter, Object content) implements Value {
@@ -293,6 +139,200 @@ class ScalarOperationTest {
         @Override
         public boolean isNull() {
             return content == null;
+        }
+    }
+
+    @Nested
+    @DisplayName("When evaluating arithmetic")
+    class WhenTheArithmeticIsEvaluated {
+
+        @ParameterizedTest(name = "{0}({1}, {2}) = {3}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#arithmetic")
+        @DisplayName("Should evaluate with Java numeric promotion without converting everything to double")
+        void shouldEvaluateArithmetic(String name, Object first, Object second, Object expected) {
+            var result = second == null ? eval(name, first) : eval(name, first, second);
+            assertThat(result).isEqualTo(expected).isExactlyInstanceOf(expected.getClass());
+        }
+
+        @Test
+        @DisplayName("Should keep exact decimal precision")
+        void shouldKeepDecimalPrecision() {
+            assertThat((BigDecimal) eval("DIVIDE", BigDecimal.ONE, new BigDecimal("3")))
+                    .isEqualByComparingTo(new BigDecimal("0.3333333333333333333333333333333333"));
+        }
+
+        @ParameterizedTest(name = "{0} / {1}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#exactDivisions")
+        @DisplayName("Should reject an integer or decimal division by zero")
+        void shouldRejectExactDivisionByZero(Object dividend, Object divisor) {
+            // When / Then
+            assertThatExceptionOfType(ArithmeticException.class).isThrownBy(() -> eval("DIVIDE", dividend, divisor));
+        }
+
+        @Test
+        @DisplayName("Should follow IEEE 754 for a floating point division by zero")
+        void shouldDivideFloatingPointByZero() {
+            // When
+            var infinity = eval("DIVIDE", 1.0d, 0);
+            var notANumber = (Double) eval("DIVIDE", 0.0d, 0);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(infinity).as("positive infinity").isEqualTo(Double.POSITIVE_INFINITY);
+                softly.assertThat(notANumber).as("not a number").isNaN();
+            });
+        }
+
+        @ParameterizedTest(name = "{0}({1}, {2}) overflows")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#overflow")
+        @DisplayName("Should reject an overflow instead of wrapping around")
+        void shouldRejectOverflow(String name, Object first, Object second) {
+            assertThatExceptionOfType(ArithmeticException.class).isThrownBy(() -> eval(name, first, second));
+        }
+
+        @Test
+        @DisplayName("Should reject the overflow of negating the minimum value")
+        void shouldRejectNegateOverflow() {
+            assertThatExceptionOfType(ArithmeticException.class).isThrownBy(() -> eval("NEGATE", Integer.MIN_VALUE));
+        }
+
+        @Test
+        @DisplayName("Should propagate NaN and infinity in floating point and reject them for BigDecimal")
+        void shouldHandleNaNAndInfinity() {
+            assertSoftly(softly -> {
+                softly.assertThat((Double) eval("ADD", Double.NaN, 1)).as("NaN propagates").isNaN();
+                softly.assertThat(eval("MULTIPLY", Double.POSITIVE_INFINITY, 2)).as("infinity propagates")
+                        .isEqualTo(Double.POSITIVE_INFINITY);
+            });
+            assertThatExceptionOfType(ArithmeticException.class).isThrownBy(() -> eval("ADD", Double.NaN, BigDecimal.ONE));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"})
+        @DisplayName("Should return null when any operand is null")
+        void shouldPropagateNull(String name) {
+            assertThat(eval(name, null, 1)).isNull();
+            assertThat(eval(name, 1, null)).isNull();
+            assertThat(eval("NEGATE", new Object[]{null})).isNull();
+            assertThat(eval("POSITIVE", new Object[]{null})).isNull();
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"})
+        @DisplayName("Should not convert strings or other objects to numbers")
+        void shouldRejectInvalidArguments(String name) {
+            assertThatIllegalArgumentException().isThrownBy(() -> eval(name, "1", 2));
+            assertThatIllegalArgumentException().isThrownBy(() -> eval(name, 1, true));
+        }
+    }
+
+    @Nested
+    @DisplayName("When concatenating strings")
+    class WhenTheConcatenationIsEvaluated {
+
+        @ParameterizedTest
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#concat")
+        @DisplayName("Should concatenate strings")
+        void shouldConcat(String first, String second, String expected) {
+            assertThat(eval("CONCAT", first, second)).isEqualTo(expected);
+        }
+
+        @Test
+        @DisplayName("Should propagate null and reject non string operands in a concatenation")
+        void shouldRejectInvalidConcat() {
+            assertThat(eval("CONCAT", null, "a")).isNull();
+            assertThat(eval("CONCAT", "a", null)).isNull();
+            assertThatIllegalArgumentException().isThrownBy(() -> eval("CONCAT", "a", 1));
+        }
+    }
+
+    @Nested
+    @DisplayName("When matching a pattern with an escape")
+    class WhenTheLikeIsEvaluated {
+
+        @ParameterizedTest(name = "{0} LIKE {1} ESCAPE {2} = {3}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#like")
+        @DisplayName("Should match with wildcards and an escape character")
+        void shouldMatchLike(String text, String pattern, String escape, boolean expected) {
+            assertThat(eval("LIKE", text, pattern, escape)).isEqualTo(expected);
+        }
+
+        @ParameterizedTest(name = "escape [{0}]")
+        @ValueSource(strings = {"", "ab", "_", "%"})
+        @DisplayName("Should reject an invalid escape character")
+        void shouldRejectInvalidEscape(String escape) {
+            assertThatIllegalArgumentException().isThrownBy(() -> eval("LIKE", "abc", "a%", escape));
+            assertThatIllegalArgumentException().isThrownBy(() -> eval("LIKE", null, "a%", escape));
+        }
+
+        @ParameterizedTest(name = "pattern [{0}]")
+        @ValueSource(strings = {"a!", "a!b"})
+        @DisplayName("Should reject a dangling or meaningless escape in the pattern")
+        void shouldRejectInvalidPattern(String pattern) {
+            assertThatIllegalArgumentException().isThrownBy(() -> eval("LIKE", "abc", pattern, "!"));
+        }
+
+        @Test
+        @DisplayName("Should return null, the unknown truth value, when the value or the pattern is null")
+        void shouldReturnUnknownForNull() {
+            assertThat(eval("LIKE", null, "a%", "!")).isNull();
+            assertThat(eval("LIKE", "abc", null, "!")).isNull();
+        }
+    }
+
+    @Nested
+    @DisplayName("When composing functions")
+    class WhenTheFunctionIsComposed {
+
+        @Test
+        @DisplayName("Should keep the six standard functions and not expose the operations as public syntax")
+        void shouldKeepStandardFunctions() {
+            assertThat(StandardFunction.values()).hasSize(6);
+            assertThat(eval("ABS", -2)).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("Should compose recursively with standard functions")
+        void shouldCompose() {
+            var sum = FunctionArgument.function(EvaluableFunction.of("ADD", literal(1), literal(2)));
+            assertThat(EvaluableFunction.of("LEFT", literal("abcdef"), sum).get()).isEqualTo("abc");
+            var concat = FunctionArgument.function(EvaluableFunction.of("CONCAT", literal("a"), literal("b")));
+            assertThat(EvaluableFunction.of("UPPER", concat).get()).isEqualTo("AB");
+        }
+
+        @Test
+        @DisplayName("Should evaluate lazily and memoize the result")
+        void shouldBeLazyAndMemoized() {
+            var counter = new AtomicInteger();
+            Value lazy = new CountingValue(counter, 2);
+            var function = EvaluableFunction.of("ADD", new FunctionArgument.ValueArgument(lazy), literal(1));
+
+            assertThat(counter).hasValue(0);
+            assertThat(function.get()).isEqualTo(3);
+            assertThat(function.get()).isEqualTo(3);
+            assertThat(function.get(Integer.class)).isEqualTo(3);
+            assertThat(counter).hasValue(1);
+        }
+
+        @Test
+        @DisplayName("Should classify a function with an attribute as native and never evaluate a reference")
+        void shouldClassify() {
+            var attribute = new FunctionArgument.AttributePath("price");
+            var nativeFunction = NativeFunction.of("MULTIPLY", attribute, literal(2));
+            assertThat(nativeFunction.name()).isEqualTo("MULTIPLY");
+            assertThat(nativeFunction.arguments()).hasSize(2);
+
+            var reference = new FunctionArgument.ValueArgument(Value.of(new ReferenceToken("price")));
+            assertThatThrownBy(() -> EvaluableFunction.of("ADD", reference, literal(1)).get())
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
+        @DisplayName("Should validate the argument count and types")
+        void shouldValidateArguments() {
+            assertThatIllegalArgumentException().isThrownBy(() -> EvaluableFunction.of("ADD", literal(1)));
+            assertThatIllegalArgumentException().isThrownBy(() -> EvaluableFunction.of("NEGATE", literal(1), literal(2)));
+            assertThatIllegalArgumentException().isThrownBy(() -> EvaluableFunction.of("LIKE", literal("a"), literal("b")));
         }
     }
 }
