@@ -13,6 +13,7 @@ package org.eclipse.jnosql.communication.semistructured;
 import org.eclipse.jnosql.communication.Params;
 import org.eclipse.jnosql.communication.QueryException;
 import org.eclipse.jnosql.communication.ReferenceToken;
+import org.eclipse.jnosql.communication.Value;
 import org.eclipse.jnosql.communication.function.NativeFunction;
 import org.eclipse.jnosql.communication.query.ArrayQueryValue;
 import org.eclipse.jnosql.communication.query.EnumQueryValue;
@@ -64,6 +65,12 @@ public final class Values {
                     ? NativeFunctions.convert((org.eclipse.jnosql.communication.query.Function) value.get(),
                     parameters, observer, entity)
                     : get(value, parameters, reference);
+            case ARRAY -> Stream.of(((ArrayQueryValue) value).get())
+                    .map(item -> {
+                        var converted = get(item, parameters, reference, observer, entity);
+                        return converted instanceof NativeFunction function ? Value.of(function) : converted;
+                    })
+                    .collect(toList());
             default -> get(value, parameters, reference);
         };
     }
