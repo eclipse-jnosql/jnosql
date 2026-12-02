@@ -11,12 +11,14 @@
  */
 package org.eclipse.jnosql.communication.function;
 
-import java.util.regex.Pattern;
 
 /**
  * The matching of a {@code LIKE} pattern with an escape character, see {@link ScalarOperation#LIKE}.
  */
 final class LikePattern {
+
+    private static final int ONE = -1;
+    private static final int MANY = -2;
 
     private LikePattern() {
     }
@@ -32,11 +34,36 @@ final class LikePattern {
 
     static boolean matches(String value, String pattern, String escape) {
         requireEscape(escape);
-        return Pattern.compile(toRegex(pattern, escape.codePointAt(0)), Pattern.DOTALL).matcher(value).matches();
+        int[] tokens = tokenize(pattern, escape.codePointAt(0));
+        int[] text = value.codePoints().toArray();
+        int t = 0;
+        int p = 0;
+        int star = -1;
+        int resume = 0;
+        // greedy matching that remembers only the last '%', so the work is bounded by |text| * |pattern|
+        while (t < text.length) {
+            if (p < tokens.length && tokens[p] == MANY) {
+                star = p++;
+                resume = t;
+            } else if (p < tokens.length && (tokens[p] == ONE || tokens[p] == text[t])) {
+                p++;
+                t++;
+            } else if (star >= 0) {
+                p = star + 1;
+                t = ++resume;
+            } else {
+                return false;
+            }
+        }
+        while (p < tokens.length && tokens[p] == MANY) {
+            p++;
+        }
+        return p == tokens.length;
     }
 
-    private static String toRegex(String pattern, int escape) {
-        StringBuilder regex = new StringBuilder();
+    // wildcards are encoded below zero so they never collide with a literal code point
+    private static int[] tokenize(String pattern, int escape) {
+        var tokens = new java.util.ArrayList<Integer>();
         int index = 0;
         while (index < pattern.length()) {
             int current = pattern.codePointAt(index);
@@ -52,19 +79,15 @@ final class LikePattern {
                     throw new IllegalArgumentException("The LIKE pattern '" + pattern
                             + "' escapes a character that is neither a wildcard nor the escape");
                 }
-                regex.append(literal(escaped));
+                tokens.add(escaped);
             } else if (current == '_') {
-                regex.append('.');
+                tokens.add(ONE);
             } else if (current == '%') {
-                regex.append(".*");
+                tokens.add(MANY);
             } else {
-                regex.append(literal(current));
+                tokens.add(current);
             }
         }
-        return regex.toString();
-    }
-
-    private static String literal(int codePoint) {
-        return Pattern.quote(new String(Character.toChars(codePoint)));
+        return tokens.stream().mapToInt(Integer::intValue).toArray();
     }
 }
