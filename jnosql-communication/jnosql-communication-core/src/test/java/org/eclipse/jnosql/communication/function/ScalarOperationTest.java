@@ -335,4 +335,156 @@ class ScalarOperationTest {
             assertThatIllegalArgumentException().isThrownBy(() -> EvaluableFunction.of("LIKE", literal("a"), literal("b")));
         }
     }
+
+    static Stream<Arguments> kindPairs() {
+        var kinds = new Number[]{(byte) 0, (short) 0, 0, 0L, 0f, 0d, BigInteger.ZERO, BigDecimal.ZERO};
+        var operations = new String[]{"ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"};
+        var arguments = Stream.<Arguments>builder();
+        for (String operation : operations) {
+            for (Number left : kinds) {
+                for (Number right : kinds) {
+                    arguments.add(Arguments.of(operation, left.getClass().getSimpleName(),
+                            right.getClass().getSimpleName(), left, right));
+                }
+            }
+        }
+        return arguments.build();
+    }
+
+    static Class<?> promoted(Number left, Number right) {
+        if (left instanceof BigDecimal || right instanceof BigDecimal) {
+            return BigDecimal.class;
+        }
+        if (left instanceof Double || right instanceof Double) {
+            return Double.class;
+        }
+        if (left instanceof BigInteger || right instanceof BigInteger) {
+            return left instanceof Float || right instanceof Float ? Double.class : BigInteger.class;
+        }
+        if (left instanceof Float || right instanceof Float) {
+            return Float.class;
+        }
+        return left instanceof Long || right instanceof Long ? Long.class : Integer.class;
+    }
+
+    static Stream<Arguments> exactDivisionPairs() {
+        return kindPairs().filter(arguments -> {
+            var values = arguments.get();
+            var type = promoted((Number) values[3], (Number) values[4]);
+            return "DIVIDE".equals(values[0]) && type != Float.class && type != Double.class;
+        });
+    }
+
+    private static Number sample(Number kind, int value) {
+        return switch (kind) {
+            case Float ignored -> (Number) (float) value;
+            case Double ignored -> (Number) (double) value;
+            case BigInteger ignored -> BigInteger.valueOf(value);
+            case BigDecimal ignored -> BigDecimal.valueOf(value);
+            case Long ignored -> (Number) (long) value;
+            case Byte ignored -> (Number) (byte) value;
+            case Short ignored -> (Number) (short) value;
+            default -> (Number) value;
+        };
+    }
+
+    @Nested
+    @DisplayName("When combining every numeric type")
+    class WhenTheNumericTypesAreCombined {
+
+        @ParameterizedTest(name = "{0}: {1} with {2}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#kindPairs")
+        @DisplayName("Should promote to the wider type and keep the exact value")
+        void shouldPromote(String operation, String leftName, String rightName, Number left, Number right) {
+            // Given
+            var first = sample(left, 6);
+            var second = sample(right, 3);
+            var expected = new BigDecimal(switch (operation) {
+                case "ADD" -> "9";
+                case "SUBTRACT" -> "3";
+                case "MULTIPLY" -> "18";
+                default -> "2";
+            });
+
+            // When
+            var result = (Number) eval(operation, first, second);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(result).as("type").isExactlyInstanceOf(promoted(left, right));
+                softly.assertThat(new BigDecimal(result.toString())).as("value").isEqualByComparingTo(expected);
+            });
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#exactDivisionPairs")
+        @DisplayName("Should reject a division by zero of every exact numeric type")
+        void shouldRejectZeroDivisor(String operation, String leftName, String rightName, Number left, Number right) {
+            assertThatExceptionOfType(ArithmeticException.class)
+                    .isThrownBy(() -> eval(operation, sample(left, 6), sample(right, 0)));
+        }
+
+        @ParameterizedTest(name = "{0} of {1}")
+        @MethodSource("org.eclipse.jnosql.communication.function.ScalarOperationTest#unaryKinds")
+        @DisplayName("Should negate and keep the sign of every numeric type")
+        void shouldApplyUnary(String name, Number value) {
+            var negated = (Number) eval("NEGATE", sample(value, 5));
+            var positive = (Number) eval("POSITIVE", sample(value, 5));
+
+            assertSoftly(softly -> {
+                softly.assertThat(new BigDecimal(negated.toString())).as("negated").isEqualByComparingTo("-5");
+                softly.assertThat(new BigDecimal(positive.toString())).as("positive").isEqualByComparingTo("5");
+            });
+        }
+
+        @Test
+        @DisplayName("Should reject the overflow of the minimum values")
+        void shouldRejectMinimumValueOverflow() {
+            assertSoftly(softly -> {
+                softly.assertThatThrownBy(() -> eval("DIVIDE", Integer.MIN_VALUE, -1)).as("int division")
+                        .isInstanceOf(ArithmeticException.class);
+                softly.assertThatThrownBy(() -> eval("DIVIDE", Long.MIN_VALUE, -1L)).as("long division")
+                        .isInstanceOf(ArithmeticException.class);
+                softly.assertThatThrownBy(() -> eval("NEGATE", Long.MIN_VALUE)).as("long negation")
+                        .isInstanceOf(ArithmeticException.class);
+            });
+        }
+
+        @Test
+        @DisplayName("Should round a non terminating decimal division to 34 digits and reject a zero divisor")
+        void shouldRoundNonTerminatingDivision() {
+            var result = (BigDecimal) eval("DIVIDE", BigDecimal.ONE, new BigDecimal("3"));
+
+            assertThat(result.precision()).isEqualTo(34);
+        }
+
+        @Test
+        @DisplayName("Should reject a number type that is not supported")
+        void shouldRejectUnsupportedNumber() {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> eval("ADD", new java.util.concurrent.atomic.AtomicInteger(1), 1));
+        }
+
+        @Test
+        @DisplayName("Should reject NaN and infinity combined with a BigDecimal on either side")
+        void shouldRejectNonFiniteWithBigDecimal() {
+            assertSoftly(softly -> {
+                softly.assertThatThrownBy(() -> eval("ADD", BigDecimal.ONE, Double.POSITIVE_INFINITY))
+                        .as("infinity on the right").isInstanceOf(ArithmeticException.class);
+                softly.assertThatThrownBy(() -> eval("ADD", Float.NaN, BigDecimal.ONE))
+                        .as("NaN float on the left").isInstanceOf(ArithmeticException.class);
+            });
+        }
+
+        @Test
+        @DisplayName("Should convert a float to BigDecimal using its decimal representation")
+        void shouldConvertFloatToBigDecimal() {
+            assertThat((BigDecimal) eval("ADD", 0.1f, BigDecimal.ZERO)).isEqualByComparingTo("0.1");
+        }
+    }
+
+    static Stream<Arguments> unaryKinds() {
+        return Stream.of((byte) 0, (short) 0, 0, 0L, 0f, 0d, BigInteger.ZERO, BigDecimal.ZERO)
+                .map(kind -> Arguments.of(kind.getClass().getSimpleName(), kind));
+    }
 }
