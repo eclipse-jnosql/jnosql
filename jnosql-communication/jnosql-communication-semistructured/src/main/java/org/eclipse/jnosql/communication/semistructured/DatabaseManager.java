@@ -198,11 +198,26 @@ public interface DatabaseManager extends IdFieldNameSupplier, AutoCloseable {
      * <p>Entities that do not match the selection criteria are ignored
      * and do not result in an error.</p>
      *
+     * <p>Assignments are validated before any entity is selected or modified. A literal, a bound parameter and an
+     * evaluable function such as {@code :quantity + 10} or {@code UPPER(:name)} are supported, because they are
+     * ordinary values. An assignment that needs the database to compute it, a
+     * {@link org.eclipse.jnosql.communication.ReferenceToken} such as {@code SET stock = minimumStock} or a
+     * {@link org.eclipse.jnosql.communication.function.NativeFunction} such as {@code SET stock = stock - 1},
+     * is rejected, since this implementation never evaluates expressions over retrieved entities. This read, modify
+     * and write sequence is not atomic.</p>
+     *
+     * <p>A driver that overrides this method to support calculated assignments must translate them natively, and
+     * should evaluate every assignment against the state of the entity before the update, since the order of
+     * assignments that reference attributes modified by the same update is not defined. A driver that does not
+     * support them must reject the update before changing any entity.</p>
+     *
      * @param query the query used to select entities to update
      * @throws NullPointerException if {@code query} is {@code null}
+     * @throws UnsupportedOperationException if an assignment requires native database execution
      */
     default void update(UpdateQuery query) {
         Objects.requireNonNull(query, "query is required");
+        query.sets().forEach(Assignments::requireSupported);
         Stream<CommunicationEntity> entities = select(query.toSelectQuery());
         entities.forEach(entity -> {
                     entity.addAll(query.sets());
