@@ -11,6 +11,7 @@
 package org.eclipse.jnosql.communication.semistructured;
 
 
+import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.Params;
 import org.eclipse.jnosql.communication.QueryException;
 import org.eclipse.jnosql.communication.Value;
@@ -42,26 +43,29 @@ public final class Conditions {
 
     static CriteriaCondition getCondition(QueryCondition condition, Params parameters, CommunicationObserverParser observer,
                                           String entity, TemporalReference reference) {
+        if (needsSwap(condition)) {
+            return swappedCondition(condition, parameters, observer, entity, reference);
+        }
         if (hasNativeOperand(condition)) {
             return nativeCondition(condition, parameters, observer, entity, reference);
         }
         return switch (condition.condition()) {
             case EQUALS -> CriteriaCondition.eq(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case GREATER_THAN -> CriteriaCondition.gt(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case GREATER_EQUALS_THAN -> CriteriaCondition.gte(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case LESSER_THAN -> CriteriaCondition.lt(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case LESSER_EQUALS_THAN -> CriteriaCondition.lte(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case IN -> CriteriaCondition.in(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case LIKE -> CriteriaCondition.like(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case BETWEEN -> CriteriaCondition.between(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case NOT -> getCondition(ConditionQueryValue.class.cast(condition.rightOperand()).get().get(0),
                     parameters, observer,
                     entity, reference).negate();
@@ -74,11 +78,11 @@ public final class Conditions {
                     .stream().map(v -> getCondition(v, parameters, observer, entity, reference))
                     .toArray(CriteriaCondition[]::new));
             case CONTAINS -> CriteriaCondition.contains(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case STARTS_WITH -> CriteriaCondition.startsWith(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case ENDS_WITH -> CriteriaCondition.endsWith(Element.of(getName(condition, observer, entity),
-                    Values.get(condition.rightOperand(), parameters, reference)));
+                    Values.get(condition.rightOperand(), parameters, reference, observer, entity)));
             case IGNORE_CASE -> CriteriaCondition.ignoreCase(ConditionQueryValue.class.cast(condition.rightOperand())
                     .get()
                     .stream().map(v -> getCondition(v, parameters, observer, entity, reference))
@@ -93,6 +97,41 @@ public final class Conditions {
             default -> NativeFunctions.isNative(condition.leftOperand())
                     || NativeFunctions.isNative(condition.rightOperand());
         };
+    }
+
+    private static boolean isStored(QueryValue<?> value) {
+        return value.type() == ValueType.PATH || NativeFunctions.isNative(value);
+    }
+
+    private static boolean isComparison(Condition condition) {
+        return switch (condition) {
+            case EQUALS, GREATER_THAN, GREATER_EQUALS_THAN, LESSER_THAN, LESSER_EQUALS_THAN -> true;
+            default -> false;
+        };
+    }
+
+    // an independent expression on the left of a stored one, such as :price * 2 < total
+    private static boolean needsSwap(QueryCondition condition) {
+        return isComparison(condition.condition()) && !isStored(condition.leftOperand())
+                && isStored(condition.rightOperand());
+    }
+
+    private static Condition mirror(Condition condition) {
+        return switch (condition) {
+            case GREATER_THAN -> Condition.LESSER_THAN;
+            case GREATER_EQUALS_THAN -> Condition.LESSER_EQUALS_THAN;
+            case LESSER_THAN -> Condition.GREATER_THAN;
+            case LESSER_EQUALS_THAN -> Condition.GREATER_EQUALS_THAN;
+            default -> condition;
+        };
+    }
+
+    private static CriteriaCondition swappedCondition(QueryCondition condition, Params parameters,
+                                                      CommunicationObserverParser observer, String entity,
+                                                      TemporalReference reference) {
+        var left = operand(condition.rightOperand(), parameters, observer, entity, reference);
+        var right = operand(condition.leftOperand(), parameters, observer, entity, reference);
+        return CriteriaCondition.of(left, mirror(condition.condition()), right);
     }
 
     private static CriteriaCondition nativeCondition(QueryCondition condition, Params parameters,
@@ -112,7 +151,7 @@ public final class Conditions {
             return new CriteriaOperand.Function(NativeFunctions.convert(
                     (org.eclipse.jnosql.communication.query.Function) value.get(), parameters, observer, entity));
         }
-        var converted = Values.get(value, parameters, reference);
+        var converted = Values.get(value, parameters, reference, observer, entity);
         return new CriteriaOperand.Constant(converted instanceof Value constant ? constant : Value.of(converted));
     }
 
