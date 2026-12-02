@@ -30,5 +30,17 @@ public enum ResultType {
      * The same numeric type as the first argument, for example {@code ABS} applied to a {@code Long}
      * produces a {@code Long}. The numeric type must be preserved and never widened to {@code Double}.
      */
-    SAME_AS_ARGUMENT
+    SAME_AS_ARGUMENT,
+
+    /**
+     * A number whose concrete type is the numeric promotion of the argument types, see {@link ScalarOperation}.
+     * It is only known when the arguments are evaluated.
+     */
+    NUMERIC,
+
+    /**
+     * A truth value, which may be unknown ({@code null}). A Boolean result is a predicate: it is never accepted
+     * as the argument of another function.
+     */
+    BOOLEAN
 }
