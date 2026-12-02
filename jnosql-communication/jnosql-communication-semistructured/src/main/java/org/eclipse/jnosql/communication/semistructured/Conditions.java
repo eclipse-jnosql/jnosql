@@ -55,11 +55,11 @@ public final class Conditions {
 
     static CriteriaCondition getCondition(QueryCondition condition, Params parameters, CommunicationObserverParser observer,
                                           String entity, TemporalReference reference) {
-        if (hasNativeOperand(condition)) {
-            return nativeCondition(condition, parameters, observer, entity, reference);
-        }
         if (needsSwap(condition)) {
             return swappedCondition(condition, parameters, observer, entity, reference);
+        }
+        if (hasNativeOperand(condition)) {
+            return nativeCondition(condition, parameters, observer, entity, reference);
         }
         return switch (condition.condition()) {
             case EQUALS -> CriteriaCondition.eq(Element.of(getName(condition, observer, entity),
@@ -162,7 +162,7 @@ public final class Conditions {
             return new CriteriaOperand.Function(NativeFunctions.convert(
                     (org.eclipse.jnosql.communication.query.Function) value.get(), parameters, observer, entity));
         }
-        var converted = Values.get(value, parameters, reference);
+        var converted = Values.get(value, parameters, reference, observer, entity);
         return new CriteriaOperand.Constant(converted instanceof Value constant ? constant : Value.of(converted));
     }
 
