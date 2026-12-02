@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.eclipse.jnosql.communication.function.FunctionArgument.literal;
 
 @DisplayName("The internal scalar operations")
@@ -486,5 +488,39 @@ class ScalarOperationTest {
     static Stream<Arguments> unaryKinds() {
         return Stream.of((byte) 0, (short) 0, 0, 0L, 0f, 0d, BigInteger.ZERO, BigDecimal.ZERO)
                 .map(kind -> Arguments.of(kind.getClass().getSimpleName(), kind));
+    }
+
+    @Nested
+    @DisplayName("When matching a LIKE pattern with many wildcards")
+    class WhenTheLikePatternHasManyWildcards {
+
+        @Test
+        @DisplayName("Should finish quickly when a pattern with many wildcards does not match")
+        void shouldNotBacktrackExponentially() {
+            // Given
+            var pattern = "%a%a%a%a%a%a%a%a%a%a%a%a%b";
+            var value = "a".repeat(5_000);
+
+            // When
+            var result = assertTimeoutPreemptively(Duration.ofSeconds(10),
+                    () -> LikePattern.matches(value, pattern, "!"));
+
+            // Then
+            assertThat(result).isFalse();
+        }
+
+        @Test
+        @DisplayName("Should match wildcards at the start, middle and end")
+        void shouldMatchWildcards() {
+            assertSoftly(softly -> {
+                softly.assertThat(LikePattern.matches("abcabc", "%bc", "!")).as("suffix").isTrue();
+                softly.assertThat(LikePattern.matches("abcabd", "%bc", "!")).as("wrong suffix").isFalse();
+                softly.assertThat(LikePattern.matches("abc", "a_c", "!")).as("single").isTrue();
+                softly.assertThat(LikePattern.matches("abc", "a%%", "!")).as("trailing wildcards").isTrue();
+                softly.assertThat(LikePattern.matches("", "%", "!")).as("empty value").isTrue();
+                softly.assertThat(LikePattern.matches("a%c", "a!%c", "!")).as("escaped wildcard").isTrue();
+                softly.assertThat(LikePattern.matches("abc", "a!%c", "!")).as("literal percent").isFalse();
+            });
+        }
     }
 }
