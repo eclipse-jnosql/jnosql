@@ -13,6 +13,8 @@
 package org.eclipse.jnosql.communication.query.data;
 
 import org.eclipse.jnosql.communication.Condition;
+import org.eclipse.jnosql.communication.QueryException;
+import org.eclipse.jnosql.communication.query.BooleanQueryValue;
 import org.eclipse.jnosql.communication.query.ConditionQueryValue;
 import org.eclipse.jnosql.communication.query.NullQueryValue;
 import org.eclipse.jnosql.communication.query.QueryCondition;
@@ -110,29 +112,9 @@ abstract class AbstractWhere extends AbstractJDQLProvider {
             contextCondition = EQUALS;
             hasNot = !hasNot;
         }
-        var name = contexts.get(0).getText();
-        var value = contexts.get(1);
-        var left = contexts.get(0);
-        var literal = PrimaryFunction.INSTANCE.apply(value.primary_expression());
-        return negateIf(leaf(left, name, contextCondition, literal), hasNot);
-    }
-
-    private QueryCondition leaf(JDQLParser.Scalar_expressionContext left, String name, Condition condition,
-                                QueryValue<?> value) {
-        var primary = unwrap(left).primary_expression();
-        if (primary != null && primary.function_expression() != null) {
-            var function = ((FunctionQueryValue) PrimaryFunction.INSTANCE.apply(primary)).get();
-            return new DefaultQueryCondition(new FunctionQueryValue(function), condition, value);
-        }
-        return new DefaultQueryCondition(name, condition, value);
-    }
-
-    private static JDQLParser.Scalar_expressionContext unwrap(JDQLParser.Scalar_expressionContext context) {
-        var current = context;
-        while (current.LPAREN() != null && current.scalar_expression().size() == 1) {
-            current = current.scalar_expression(0);
-        }
-        return current;
+        var left = ScalarFunction.INSTANCE.apply(contexts.get(0));
+        var right = ScalarFunction.INSTANCE.apply(contexts.get(1));
+        return negateIf(new DefaultQueryCondition(left, contextCondition, right), hasNot);
     }
 
     private QueryCondition nullComparison(JDQLParser.Null_comparison_expressionContext ctx) {
@@ -144,25 +126,27 @@ abstract class AbstractWhere extends AbstractJDQLProvider {
 
     private QueryCondition likeCondition(JDQLParser.Like_expressionContext ctx) {
         boolean hasNot = Objects.nonNull(ctx.NOT());
-
-        var contexts = ctx.scalar_expression();
-        var name = contexts.getText();
-        var contextCondition = Condition.LIKE;
-        QueryValue<?> value = likeQueryValue(ctx, contexts);
-
-        return negateIf(leaf(contexts, name, contextCondition, value), hasNot);
+        var left = ScalarFunction.INSTANCE.apply(ctx.scalar_expression());
+        var escaped = ctx.escaped_pattern();
+        var pattern = likePattern(escaped);
+        if (escaped.ESCAPE() == null) {
+            return negateIf(new DefaultQueryCondition(left, Condition.LIKE, pattern), hasNot);
+        }
+        var escape = escapeCharacter(escaped);
+        var function = ScalarFunction.function("LIKE", left, pattern, escape);
+        return negateIf(new DefaultQueryCondition(function, EQUALS, BooleanQueryValue.TRUE), hasNot);
     }
 
     private QueryCondition betweenCondition(JDQLParser.Between_expressionContext ctx) {
         boolean hasNot = Objects.nonNull(ctx.NOT());
 
         var contexts = ctx.scalar_expression();
-        var name = contexts.get(0).getText();
-        var firstValue = PrimaryFunction.INSTANCE.apply(contexts.get(1).primary_expression());
-        var secondValue = PrimaryFunction.INSTANCE.apply(contexts.get(2).primary_expression());
+        var left = ScalarFunction.INSTANCE.apply(contexts.get(0));
+        var firstValue = ScalarFunction.INSTANCE.apply(contexts.get(1));
+        var secondValue = ScalarFunction.INSTANCE.apply(contexts.get(2));
         var contextCondition = Condition.BETWEEN;
         DataArrayQueryValue value = new DataArrayQueryValue(List.of(firstValue, secondValue));
-        return negateIf(leaf(contexts.get(0), name, contextCondition, value), hasNot);
+        return negateIf(new DefaultQueryCondition(left, contextCondition, value), hasNot);
     }
 
     private QueryCondition inCondition(JDQLParser.In_expressionContext ctx) {
@@ -212,13 +196,22 @@ abstract class AbstractWhere extends AbstractJDQLProvider {
         return new LogicalQueryCondition(NOT, ConditionQueryValue.of(List.of(condition)));
     }
 
-    private static QueryValue<?> likeQueryValue(JDQLParser.Like_expressionContext ctx, JDQLParser.Scalar_expressionContext contexts) {
-        if(ctx.input_parameter() != null){
+    private static QueryValue<?> likePattern(JDQLParser.Escaped_patternContext ctx) {
+        if (ctx.input_parameter() != null) {
             return DefaultQueryValue.of(ctx.input_parameter().getText());
-        } else {
-            var likeValueIndex = ctx.getChildCount() - 1;
-            var likeValue = contexts.getParent().getChild(likeValueIndex).getText();
-            return StringQueryValue.of(likeValue.substring(1, likeValue.length() - 1));
         }
+        return StringQueryValue.of(unquote(ctx.STRING(0).getText()));
+    }
+
+    private static QueryValue<?> escapeCharacter(JDQLParser.Escaped_patternContext ctx) {
+        var text = unquote(ctx.STRING(ctx.STRING().size() - 1).getText());
+        if (text.codePointCount(0, text.length()) != 1) {
+            throw new QueryException("The LIKE escape must be a single character but was '" + text + "'");
+        }
+        return StringQueryValue.of(text);
+    }
+
+    private static String unquote(String literal) {
+        return literal.substring(1, literal.length() - 1);
     }
 }
