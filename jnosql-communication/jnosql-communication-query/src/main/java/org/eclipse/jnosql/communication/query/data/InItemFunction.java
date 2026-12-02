@@ -12,9 +12,7 @@
 package org.eclipse.jnosql.communication.query.data;
 
 import org.eclipse.jnosql.communication.query.EnumQueryValue;
-import org.eclipse.jnosql.communication.query.NumberQueryValue;
 import org.eclipse.jnosql.communication.query.QueryValue;
-import org.eclipse.jnosql.communication.query.StringQueryValue;
 import org.eclipse.jnosql.query.grammar.data.JDQLParser;
 
 import java.util.function.Function;
@@ -27,15 +25,7 @@ enum InItemFunction implements Function<JDQLParser.In_itemContext, QueryValue<?>
     @Override
     public QueryValue<?> apply(JDQLParser.In_itemContext item) {
         if(item.literal() != null) {
-            var literal = item.literal();
-            if(literal.STRING()!= null){
-                String text = literal.STRING().getText();
-                return StringQueryValue.of(text.substring(1, text.length() - 1));
-            } else if(literal.DOUBLE() != null){
-                return NumberQueryValue.of(Double.valueOf(literal.DOUBLE().getText()));
-            } else if(literal.INTEGER() != null){
-                return NumberQueryValue.of(Integer.valueOf(literal.INTEGER().getText()));
-            }
+            return PrimaryFunction.literal(item.literal());
         } else if(item.enum_literal() != null){
             Enum<?> value = EnumConverter.INSTANCE.apply(item.enum_literal().getText());
             return EnumQueryValue.of(value);

@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("SelectJakartaDataQueryFunction")
@@ -133,14 +134,18 @@ class SelectJakartaDataQueryFunctionTest {
             assertThatThrownBy(() -> selectParser.apply(query, "Customer")).isInstanceOf(IllegalArgumentException.class);
         }
 
-        @ParameterizedTest(name = "Should reject the query {0}")
+        @ParameterizedTest(name = "Should accept the query {0}")
         @ValueSource(strings = {
                 "FROM Customer WHERE age = ABS(1 + 2)",
                 "FROM Customer WHERE age = ABS(price * 2)"
         })
-        @DisplayName("Should reject arithmetic in function arguments")
-        void shouldRejectArithmeticInFunctionArguments(String query) {
-            assertThatThrownBy(() -> selectParser.apply(query, "Customer")).isInstanceOf(UnsupportedOperationException.class);
+        @DisplayName("Should accept arithmetic in function arguments")
+        void shouldAcceptArithmeticInFunctionArguments(String query) {
+            var function = (Function) selectParser.apply(query, "Customer")
+                    .where().orElseThrow().condition().rightOperand().get();
+
+            assertThat(function.name()).isEqualTo("ABS");
+            assertThat(function.params()).hasSize(1);
         }
     }
 

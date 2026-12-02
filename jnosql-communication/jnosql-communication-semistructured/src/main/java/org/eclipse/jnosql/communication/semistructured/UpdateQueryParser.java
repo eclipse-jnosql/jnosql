@@ -77,7 +77,7 @@ public final class UpdateQueryParser implements BiFunction<org.eclipse.jnosql.co
         List<Element> set = new ArrayList<>();
         for (UpdateItem updateItem : updateQuery.set()) {
             var field = observer.fireSelectField(entity, updateItem.name());
-            var value = Values.get(updateItem.value(), params, reference);
+            var value = Values.get(updateItem.value(), params, reference, observer, entity);
             set.add(Element.of(field, value));
         }
         CriteriaCondition condition = updateQuery.where().map(c -> Conditions.getCondition(c, params, observer, entity, reference))
@@ -98,7 +98,7 @@ public final class UpdateQueryParser implements BiFunction<org.eclipse.jnosql.co
 
         for (UpdateItem updateItem : updateQuery.set()) {
             var field = observer.fireSelectField(entity, updateItem.name());
-            var value = Values.get(updateItem.value(), params, reference);
+            var value = Values.get(updateItem.value(), params, reference, observer, entity);
             set.add(Element.of(field, value));
         }
 

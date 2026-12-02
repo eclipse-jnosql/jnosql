@@ -78,6 +78,6 @@ public sealed interface Function permits EvaluableFunction, NativeFunction {
      * @return the signature, or empty when the function is not a standard function
      */
     default Optional<FunctionSignature> signature() {
-        return StandardFunction.find(name()).map(FunctionSignature.class::cast);
+        return FunctionSignatures.find(name());
     }
 }

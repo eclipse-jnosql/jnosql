@@ -12,6 +12,9 @@ package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.Params;
 import org.eclipse.jnosql.communication.QueryException;
+import org.eclipse.jnosql.communication.ReferenceToken;
+import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.function.NativeFunction;
 import org.eclipse.jnosql.communication.query.ArrayQueryValue;
 import org.eclipse.jnosql.communication.query.EnumQueryValue;
 import org.eclipse.jnosql.communication.query.ParamQueryValue;
@@ -49,6 +52,29 @@ public final class Values {
         return get(value, parameters, TemporalReference.live());
     }
 
+    /**
+     * Same as the reference-aware conversion, but a stored attribute reference is translated to its stored field
+     * name and a function that depends on stored attributes stays a structured {@link NativeFunction}, so it is
+     * never evaluated. Used for the right operand of a predicate and for assignment values.
+     */
+    static Object get(QueryValue<?> value, Params parameters, TemporalReference reference,
+                      CommunicationObserverParser observer, String entity) {
+        return switch (value.type()) {
+            case PATH -> new ReferenceToken(observer.fireConditionField(entity, ((QueryPath) value).get()));
+            case FUNCTION -> NativeFunctions.isNative(value)
+                    ? NativeFunctions.convert((org.eclipse.jnosql.communication.query.Function) value.get(),
+                    parameters, observer, entity)
+                    : get(value, parameters, reference);
+            case ARRAY -> Stream.of(((ArrayQueryValue) value).get())
+                    .map(item -> {
+                        var converted = get(item, parameters, reference, observer, entity);
+                        return converted instanceof NativeFunction function ? Value.of(function) : converted;
+                    })
+                    .collect(toList());
+            default -> get(value, parameters, reference);
+        };
+    }
+
     static Object get(QueryValue<?> value, Params parameters, TemporalReference reference) {
 
         ValueType type = value.type();
@@ -76,7 +102,7 @@ public final class Values {
             case NULL -> {
                 return null;
             } case PATH -> {
-                return new org.eclipse.jnosql.communication.ReferenceToken(((QueryPath) value).get());
+                return new ReferenceToken(((QueryPath) value).get());
             }
             default -> throw new QueryException("There is not support to the value: " + type);
         }
