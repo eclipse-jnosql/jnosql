@@ -14,6 +14,8 @@
  */
 package org.eclipse.jnosql.mapping.semistructured.query;
 
+import jakarta.data.spi.expression.literal.NumericLiteral;
+import java.math.BigDecimal;
 import jakarta.data.Order;
 import jakarta.data.Sort;
 import jakarta.data.page.CursoredPage;
@@ -50,6 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import static org.eclipse.jnosql.communication.Condition.AND;
+import static org.eclipse.jnosql.communication.Condition.GREATER_THAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.jnosql.communication.Condition.EQUALS;
 import static org.mockito.ArgumentMatchers.any;
@@ -237,6 +241,67 @@ class CustomRepositoryHandlerRestrictionTest {
             softly.assertThat(query.sorts()).hasSize(1);
             softly.assertThat(query.sorts()).contains(Sort.asc(_Product.PRICE));
         });
+    }
+
+    @DisplayName("Should send a native function restriction with sort")
+    @Test
+    void shouldSendNativeFunctionWithSort() {
+        when(template.select(any(SelectQuery.class))).thenReturn(Stream.of(new Product()));
+
+        repository.restriction(_Product.name.upper().equalTo("MAC"), _Product.price.asc());
+        ArgumentCaptor<SelectQuery> captor = ArgumentCaptor.forClass(SelectQuery.class);
+        verify(template).select(captor.capture());
+        SelectQuery query = captor.getValue();
+
+        CriteriaCondition condition = query.condition().orElseThrow();
+        SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(condition.isNative()).isTrue();
+            softly.assertThat(condition.condition()).isEqualTo(EQUALS);
+            softly.assertThat(nativeFunction(condition).name()).isEqualTo("UPPER");
+            softly.assertThat(query.sorts()).contains(Sort.asc(_Product.PRICE));
+        });
+    }
+
+    @DisplayName("Should send a native function restriction with cursor pagination")
+    @SuppressWarnings("rawtypes")
+    @Test
+    void shouldSendNativeFunctionWithCursor() {
+        CursoredPage mock = Mockito.mock(CursoredPage.class);
+        when(mock.content()).thenReturn(List.of(new Product()));
+        when(template.selectCursor(any(SelectQuery.class), any(PageRequest.class))).thenReturn(mock);
+
+        repository.cursor(_Product.name.length().greaterThan(3), PageRequest.ofSize(10));
+        ArgumentCaptor<SelectQuery> captor = ArgumentCaptor.forClass(SelectQuery.class);
+        verify(template).selectCursor(captor.capture(), any(PageRequest.class));
+
+        CriteriaCondition condition = captor.getValue().condition().orElseThrow();
+        assertThat(condition.condition()).isEqualTo(GREATER_THAN);
+        assertThat(nativeFunction(condition).name()).isEqualTo("LENGTH");
+    }
+
+    @DisplayName("Should send an evaluable function restriction with offset pagination")
+    @Test
+    void shouldSendEvaluableFunctionWithPage() {
+        when(template.select(any(SelectQuery.class))).thenReturn(Stream.of(new Product()));
+        when(template.count(any(SelectQuery.class))).thenReturn(1L);
+
+        repository.restriction(_Product.price.greaterThan(NumericLiteral.of(BigDecimal.TEN).negated().abs()),
+                PageRequest.ofSize(2));
+        ArgumentCaptor<SelectQuery> captor = ArgumentCaptor.forClass(SelectQuery.class);
+        verify(template).select(captor.capture());
+
+        CriteriaCondition condition = captor.getValue().condition().orElseThrow();
+        SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(condition.isNative()).isFalse();
+            softly.assertThat(condition.element().name()).isEqualTo(_Product.PRICE);
+            softly.assertThat(condition.element().get()).isEqualTo(BigDecimal.TEN);
+        });
+    }
+
+
+    private static org.eclipse.jnosql.communication.function.NativeFunction nativeFunction(CriteriaCondition condition) {
+        return ((org.eclipse.jnosql.communication.semistructured.CriteriaOperand.Function) condition.leftOperand())
+                .function();
     }
 
     public interface ProductRepository {
