@@ -44,6 +44,7 @@ import org.eclipse.jnosql.mapping.reflection.Reflections;
 import org.eclipse.jnosql.mapping.reflection.spi.ReflectionEntityMetadataExtension;
 import org.eclipse.jnosql.mapping.semistructured.EntityConverter;
 import org.eclipse.jnosql.mapping.semistructured.MockProducer;
+import org.eclipse.jnosql.mapping.semistructured.entities.Address;
 import org.eclipse.jnosql.mapping.semistructured.entities.Money;
 import org.eclipse.jnosql.mapping.semistructured.entities.Person;
 import org.eclipse.jnosql.mapping.semistructured.entities.Worker;
@@ -64,6 +65,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 @EnableAutoWeld
 @AddPackages(value = {Converters.class, EntityConverter.class})
@@ -449,6 +451,64 @@ class RestrictionExpressionConverterTest {
             assertThat(parse(time.lessThan(TemporalExpression.localTime())).element().get()).isInstanceOf(LocalTime.class);
             assertThat(parse(dateTime.lessThan(TemporalExpression.localDateTime())).element().get())
                     .isInstanceOf(LocalDateTime.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("When a mapped nested path is restricted")
+    class WhenTheNestedPathIsMapped {
+
+        private final TextAttribute<Address> plusFour = TextAttribute.of(Address.class, "zipCode.plusFour");
+
+        @Test
+        @DisplayName("Should keep the parent path in a comparison")
+        void shouldKeepParentPathInComparison() {
+            // Given
+            var metadata = entities.get(Address.class);
+
+            // When
+            var condition = parse(plusFour.equalTo("1234"), metadata);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(condition.element().name()).as("stored name").isEqualTo("zipCode.plusFour");
+                softly.assertThat(condition.element().get()).as("literal").isEqualTo("1234");
+            });
+        }
+
+        @Test
+        @DisplayName("Should keep the parent path in function arguments")
+        void shouldKeepParentPathInFunction() {
+            // Given
+            var metadata = entities.get(Address.class);
+
+            // When
+            var condition = parse(plusFour.upper().equalTo("1234"), metadata);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(function(condition.leftOperand()).arguments())
+                        .as("function arguments").containsExactly(attribute("zipCode.plusFour"));
+                softly.assertThat(constant(condition.rightOperand())).as("literal").isEqualTo("1234");
+            });
+        }
+
+        @Test
+        @DisplayName("Should keep the parent path when compared with another attribute")
+        void shouldKeepParentPathInReference() {
+            // Given
+            var metadata = entities.get(Address.class);
+            var zip = TextAttribute.of(Address.class, "zipCode.zip");
+
+            // When
+            var condition = parse(plusFour.equalTo(zip), metadata);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(condition.element().name()).as("stored name").isEqualTo("zipCode.plusFour");
+                softly.assertThat(condition.element().get()).as("reference")
+                        .isEqualTo(new ReferenceToken("zipCode.zip"));
+            });
         }
     }
 
