@@ -149,7 +149,7 @@ final class RestrictionExpressionConverter {
     private Stored stored(String name, Class<?> type) {
         Optional<FieldMetadata> field = entityMetadata.fieldMapping(name);
         if (field.isPresent()) {
-            return new Stored(field.map(FieldParameterMetadata::name).orElseThrow(), type, field.get());
+            return new Stored(entityMetadata.columnField(name), type, field.get());
         }
         int separator = name.indexOf('.');
         if (separator > 0) {
