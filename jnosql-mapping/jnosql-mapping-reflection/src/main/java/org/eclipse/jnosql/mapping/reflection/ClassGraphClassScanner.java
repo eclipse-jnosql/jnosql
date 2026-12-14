@@ -59,7 +59,7 @@ enum ClassGraphClassScanner implements ClassScanner {
 
         Logger logger = Logger.getLogger(ClassGraphClassScanner.class.getName());
         logger.fine("Starting scan class to find entities, embeddable and repositories.");
-        try (ScanResult result = new ClassGraph().enableAllInfo().scan()) {
+        try (ScanResult result = new ClassGraph().enableClassInfo().enableAnnotationInfo().ignoreClassVisibility().scan()) {
             var notSupportedRepositories = loadNotSupportedRepositories(result);
             logger.info("The following repositories are not supported: " + notSupportedRepositories);
             this.entities.addAll(loadEntities(result));
