@@ -57,7 +57,7 @@
         <jacoco.maven.version>0.8.11</jacoco.maven.version>
         <jakarta.annotation.version>3.0.0</jakarta.annotation.version>
         <jakarta.enterprise.cdi.version>4.1.0</jakarta.enterprise.cdi.version>
-        <jakarta.json.bind.version>3.0.1</jakarta.json.bind.version>
+        <jakarta.json.bind.version>3.0.4</jakarta.json.bind.version>
         <jakarta.json.version>2.1.3</jakarta.json.version>
         <jakarta.data.api.version>1.0.2</jakarta.data.api.version>
         <jakarta.nosql.version>1.0.1</jakarta.nosql.version>
