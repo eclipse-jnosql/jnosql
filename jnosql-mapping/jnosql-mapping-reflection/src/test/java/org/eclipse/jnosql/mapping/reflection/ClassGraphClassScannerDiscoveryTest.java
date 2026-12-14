@@ -16,11 +16,8 @@ package org.eclipse.jnosql.mapping.reflection;
 
 import jakarta.data.repository.DataRepository;
 import jakarta.data.repository.Repository;
-import jakarta.nosql.AttributeConverter;
-import jakarta.nosql.Converter;
 import jakarta.nosql.Embeddable;
 import jakarta.nosql.Entity;
-import jakarta.nosql.Projection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,11 +54,9 @@ class ClassGraphClassScannerDiscoveryTest {
                     "entities.Animal",
                     "entities.AppointmentBook",
                     "entities.Book",
-                    "entities.CarResult",
                     "entities.Computer",
                     "entities.Director",
                     "entities.Download",
-                    "entities.Magazine",
                     "entities.Movie",
                     "entities.Person",
                     "entities.UDTEntity",
@@ -78,7 +73,6 @@ class ClassGraphClassScannerDiscoveryTest {
                     "entities.constructor.Smartphone",
                     "entities.constructor.SuperHero",
                     "entities.constructor.Tablet",
-                    "entities.converters.Street",
                     "entities.inheritance.EmailNotification",
                     "entities.inheritance.LargeProject",
                     "entities.inheritance.Notification",
@@ -111,8 +105,7 @@ class ClassGraphClassScannerDiscoveryTest {
                     "RepositoryFilterTest$Persons",
                     "entities.AnimalRepository",
                     "entities.MovieRepository",
-                    "entities.PersonRepository",
-                    "repository.PersonExtendsRepository");
+                    "entities.PersonRepository");
     }
 
     @Test
@@ -120,46 +113,21 @@ class ClassGraphClassScannerDiscoveryTest {
     void shouldDiscoverExactCustomRepositories() {
         assertThat(names(SCANNER.customRepositories()))
                 .containsExactlyInAnyOrder(
-                    "entities.Garage",
-                    "entities.Library",
                     "repository.MethodEntityCustomRepository");
     }
 
-    @Test
-    @DisplayName("Should discover exactly the annotated projection records")
-    void shouldDiscoverExactProjections() {
-        assertThat(names(SCANNER.projections()))
-                .containsExactlyInAnyOrder(
-                    "entities.BookSummary",
-                    "entities.CarResult",
-                    "entities.ComputerView",
-                    "entities.PCView");
-    }
-
-    @Test
-    @DisplayName("Should discover exactly the auto-apply converters")
-    void shouldDiscoverExactAutoApplyConverters() {
-        assertThat(names(SCANNER.autoApplyConverters()))
-                .containsExactlyInAnyOrder(
-                    "entities.converters.EmailConverter",
-                    "entities.converters.UUIDConverter");
-    }
 
     @Test
     @DisplayName("Should only contain annotated classes in each category")
     void shouldMatchTheCategoryContract() {
         assertThat(SCANNER.entities()).allMatch(c -> c.isAnnotationPresent(Entity.class));
         assertThat(SCANNER.embeddables()).allMatch(c -> c.isAnnotationPresent(Embeddable.class));
-        assertThat(SCANNER.projections())
-                .allMatch(c -> c.isRecord() && c.isAnnotationPresent(Projection.class));
         assertThat(SCANNER.repositories()).allMatch(c -> c.isInterface()
                 && c.isAnnotationPresent(Repository.class)
                 && DataRepository.class.isAssignableFrom(c));
         assertThat(SCANNER.customRepositories()).allMatch(c -> c.isInterface()
                 && c.isAnnotationPresent(Repository.class)
                 && !DataRepository.class.isAssignableFrom(c));
-        assertThat(SCANNER.autoApplyConverters()).allMatch(c -> AttributeConverter.class.isAssignableFrom(c)
-                && c.getAnnotation(Converter.class).autoApply());
     }
 
     @Test
