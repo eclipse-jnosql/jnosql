@@ -74,7 +74,7 @@
         <sonar.maven.version>5.0.0.4389</sonar.maven.version>
         <commons.io.version>2.22.0</commons.io.version>
         <checkstyle.excludes>**/jnosql/query/grammar/**,**/_*.java</checkstyle.excludes>
-        <weld.se.core.version>6.0.3.Final</weld.se.core.version>
+        <weld.se.core.version>6.0.5.Final</weld.se.core.version>
         <yasson.version>3.0.5</yasson.version>
         <microprofile.config.version>3.1</microprofile.config.version>
         <smallrye.config.version>3.12.4</smallrye.config.version>
