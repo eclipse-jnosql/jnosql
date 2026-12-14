@@ -63,7 +63,7 @@
         <jakarta.nosql.version>1.0.1</jakarta.nosql.version>
         <jakarta.validation.version>3.1.1</jakarta.validation.version>
         <maven-javadoc-plugin.vesion>3.12.0</maven-javadoc-plugin.vesion>
-        <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
+        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
         <maven.checkstyle.plugin.version>3.6.0</maven.checkstyle.plugin.version>
         <maven.compile.version>3.16.0</maven.compile.version>
         <maven.compiler.source>17</maven.compiler.source>
