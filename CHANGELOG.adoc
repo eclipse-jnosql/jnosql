@@ -48,6 +48,31 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 - Remove query method from Eclipse JNoSQL
 - Remove singleQuery from Eclipse JNoSQL
 
+== [1.2.0] - 2026-12-16
+
+=== Added
+
+- Added attribute-to-attribute comparisons in JDQL using `ReferenceToken`.
+- Added arithmetic operators (`+`, `-`, `*`, `/`, unary `+` and `-`) and string concatenation (`||`) to JDQL, following Jakarta Query precedence and associativity rules.
+- Introduced `EvaluableFunction` and `NativeFunction` to distinguish expressions evaluated by JNoSQL from operations requiring database-native execution.
+- Added `LIKE ... ESCAPE` and `NOT LIKE ... ESCAPE` support.
+- Added calculated `UPDATE` assignments, with native execution delegated to supporting database drivers.
+- Added temporal expressions `LOCAL DATE`, `LOCAL TIME`, and `LOCAL DATETIME`.
+- Added validation for custom repository providers.
+
+=== Fixed
+
+- Fixed boolean operator precedence (`NOT` > `AND` > `OR`) in JDQL.
+- Fixed conditional expression parsing with nested parentheses.
+- Improved JDQL validation to reject unsupported or unexpected trailing query tokens.
+
+=== Changed
+
+- Improved JDQL function parsing and scalar expression handling.
+- Updated the default `DatabaseManager.update(UpdateQuery)` to reject database-dependent assignments with `UnsupportedOperationException` before modifying entities.
+- Improved classpath scanning through ClassGraph updates.
+- Updated dependencies across modules.
+- Expanded public API Javadocs.
 
 == [1.2.0] - 2026-10-31
 
