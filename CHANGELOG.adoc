@@ -8,6 +8,8 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 == [Unreleased]
 
+== [1.3.0] - 2026-12-16
+
 === Added
 
 - Include Vector database support with `VectorTemplate`, repository, CDI, and configuration support
