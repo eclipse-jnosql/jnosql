@@ -99,7 +99,7 @@ template.delete(Product.class, "p-1");
 
 Eclipse JNoSQL provides a specialized template for each database model. `KeyValueTemplate` and `SemiStructuredTemplate` extend `Template`; all the other specializations extend `SemiStructuredTemplate`.
 
-[cols="2,3,3"]
+[cols="2,3"]
 |===
 |Template|Main capability
 
