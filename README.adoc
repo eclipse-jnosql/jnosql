@@ -101,31 +101,25 @@ Eclipse JNoSQL provides a specialized template for each database model. `KeyValu
 
 [cols="2,3,3"]
 |===
-|Template|Main capability|Availability
+|Template|Main capability
 
 |`KeyValueTemplate`
 |Key-oriented operations
-|Released
 
 |`DocumentTemplate`
 |Document filtering and queries
-|Released
 
 |`ColumnTemplate`
 |Wide-Column operations
-|Released
 
 |`GraphTemplate`
 |Graph relationships and operations, such as edges
-|Released
 
 |`TimeSeriesTemplate`
 |Time-oriented queries
-|Released
 
 |`VectorTemplate`
 |Vector similarity operations
-|Development branch only
 |===
 
 == Repositories with Jakarta Data
