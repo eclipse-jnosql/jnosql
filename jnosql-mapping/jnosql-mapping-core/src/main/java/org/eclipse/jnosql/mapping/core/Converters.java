@@ -18,7 +18,7 @@ package org.eclipse.jnosql.mapping.core;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.spi.CreationalContext;
 import jakarta.enterprise.inject.spi.Bean;
-import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.enterprise.inject.spi.BeanContainer;
 import jakarta.inject.Inject;
 import jakarta.nosql.AttributeConverter;
 import org.eclipse.jnosql.mapping.metadata.FieldParameterMetadata;
@@ -50,7 +50,7 @@ public class Converters {
     private static final Logger LOGGER = Logger.getLogger(Converters.class.getName());
 
     @Inject
-    private BeanManager beanManager;
+    private BeanContainer beanContainer;
 
     private final Map<Class<?>, Object> cache = new ConcurrentHashMap<>();
 
@@ -83,14 +83,14 @@ public class Converters {
     private <T> T createConverter(Class<T> type,
                                   FieldParameterMetadata metadata) {
 
-        Iterator<Bean<?>> iterator = beanManager.getBeans(type).iterator();
+        Iterator<Bean<?>> iterator = beanContainer.getBeans(type).iterator();
 
         if (iterator.hasNext()) {
             Bean<T> bean = (Bean<T>) iterator.next();
             CreationalContext<T> ctx =
-                    beanManager.createCreationalContext(bean);
+                    beanContainer.createCreationalContext(bean);
 
-            return (T) beanManager.getReference(bean, type, ctx);
+            return (T) beanContainer.getReference(bean, type, ctx);
         }
 
         LOGGER.log(Level.FINE,"The converter type: {0} not found on CDI context, creating by constructor", type);
