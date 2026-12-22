@@ -18,7 +18,7 @@ package org.eclipse.jnosql.mapping.core;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.spi.CreationalContext;
 import jakarta.enterprise.inject.spi.Bean;
-import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.enterprise.inject.spi.BeanContainer;
 import jakarta.inject.Inject;
 import jakarta.nosql.AttributeConverter;
 import org.eclipse.jnosql.mapping.metadata.FieldParameterMetadata;
@@ -38,7 +38,7 @@ public class Converters {
     private static final Logger LOGGER = Logger.getLogger(Converters.class.getName());
 
     @Inject
-    private BeanManager beanManager;
+    private BeanContainer beanContainer;
 
     /**
      * Returns a converter instance where it might use scope from CDI.
@@ -62,11 +62,11 @@ public class Converters {
                 .orElseThrow(() -> new NoSuchElementException("There is not converter to the field: "
                         + metadata.name() + " in the Field: " + metadata.type()));
 
-        Iterator<Bean<?>> iterator = beanManager.getBeans(type).iterator();
+        Iterator<Bean<?>> iterator = beanContainer.getBeans(type).iterator();
         if (iterator.hasNext()) {
             Bean<T> bean = (Bean<T>) iterator.next();
-            CreationalContext<T> ctx = beanManager.createCreationalContext(bean);
-            return (T) beanManager.getReference(bean, type, ctx);
+            CreationalContext<T> ctx = beanContainer.createCreationalContext(bean);
+            return (T) beanContainer.getReference(bean, type, ctx);
         } else {
             LOGGER.log(Level.FINE, "The converter type: " + type + " not found on CDI context, creating by constructor");
             return (T) metadata.newConverter() .orElseThrow(() -> new NoSuchElementException("There is not converter to the field: "
@@ -79,7 +79,7 @@ public class Converters {
     @Override
     public String toString() {
         return "DefaultConverters{" +
-                "beanManager=" + beanManager +
+                "beanContainer=" + beanContainer +
                 '}';
     }
 }
