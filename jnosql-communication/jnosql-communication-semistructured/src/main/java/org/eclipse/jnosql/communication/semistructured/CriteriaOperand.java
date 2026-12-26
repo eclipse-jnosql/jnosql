@@ -45,6 +45,11 @@ public sealed interface CriteriaOperand {
         public Attribute {
             Objects.requireNonNull(name, "name is required");
         }
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 
     /**
@@ -58,6 +63,11 @@ public sealed interface CriteriaOperand {
         public Constant {
             Objects.requireNonNull(value, "value is required");
         }
+
+        @Override
+        public String toString() {
+            return ConstantFormatter.format(value);
+        }
     }
 
     /**
@@ -68,6 +78,11 @@ public sealed interface CriteriaOperand {
     record Function(NativeFunction function) implements CriteriaOperand {
         public Function {
             Objects.requireNonNull(function, "function is required");
+        }
+
+        @Override
+        public String toString() {
+            return function.toString();
         }
     }
 }
