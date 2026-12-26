@@ -35,7 +35,7 @@ final class UnsupportedConverterMemberRule implements ValidationRule<EntityDecla
         }
         return declaration.staticMembers().stream().filter(member -> member.converted() && !member.mapped())
                 .map(member -> new ValidationViolation(ID, declaration.qualifiedName(), member.property(),
-                        "Entity " + declaration.simpleName() + " declares a converter on the static field "
+                        (declaration.isEntity() ? "Entity " : "Embeddable ") + declaration.simpleName() + " declares a converter on the static field "
                                 + member.property() + ", which cannot be persisted.",
                         "Remove the converter or map an instance field."))
                 .toList();
