@@ -22,6 +22,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 import java.util.Collection;
@@ -58,6 +59,24 @@ final class DiagnosticReporter {
         if (member == null) {
             return Optional.empty();
         }
+        Optional<Element> declared = locateDeclared(type, member);
+        return declared.isPresent() ? declared : inherited(type, member);
+    }
+
+    private static Optional<Element> inherited(TypeElement type, String member) {
+        Set<String> visited = new HashSet<>();
+        Element current = type;
+        while (current instanceof TypeElement candidate && visited.add(candidate.getQualifiedName().toString())) {
+            Optional<Element> found = locateDeclared(candidate, member);
+            if (found.isPresent()) {
+                return found;
+            }
+            current = candidate.getSuperclass() instanceof DeclaredType parent ? parent.asElement() : null;
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<Element> locateDeclared(TypeElement type, String member) {
         Optional<Element> field = ElementFilter.fieldsIn(type.getEnclosedElements()).stream()
                 .filter(candidate -> candidate.getSimpleName().contentEquals(member)).map(Element.class::cast)
                 .findFirst();
