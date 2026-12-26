@@ -29,4 +29,17 @@
     <description>Shared persistence validation infrastructure for the Eclipse JNoSQL mapping layer</description>
     <packaging>jar</packaging>
 
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- The module registers its own processor, which does not exist yet while the module is compiled. -->
+                    <proc>none</proc>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>
