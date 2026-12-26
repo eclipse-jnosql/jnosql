@@ -17,6 +17,7 @@ package org.eclipse.jnosql.mapping.validator.processor;
 import org.eclipse.jnosql.mapping.validator.model.AttributeDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ConstructorDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ConverterReference;
+import org.eclipse.jnosql.mapping.validator.model.Embedding;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ParameterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.StaticMember;
@@ -135,7 +136,32 @@ final class EntityDeclarationReader {
                 .filter(mirror -> mirror.getKind() == TypeKind.DECLARED)
                 .map(mirror -> converters.reference(field.asType(), mirror)).orElse(null);
         return new AttributeDeclaration(property, name, descriptors.describe(memberType(owner, field)), has(field, ID),
-                idName, columnName, converter);
+                idName, columnName, converter, embedding(field).map(this::embedding).orElse(null));
+    }
+
+    /**
+     * Returns the embeddable types of the mapped fields of the hierarchy, so that they can be resolved by owners.
+     */
+    List<TypeElement> embeddedTypes(TypeElement type) {
+        return hierarchy(type).stream().flatMap(parent -> ElementFilter.fieldsIn(parent.getEnclosedElements()).stream())
+                .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
+                .filter(field -> has(field, ID) || has(field, COLUMN))
+                .flatMap(field -> embedding(field).stream())
+                .toList();
+    }
+
+    private Embedding embedding(TypeElement embeddable) {
+        return new Embedding(embeddable.getQualifiedName().toString(),
+                "GROUPING".equals(annotations.text(embeddable, EMBEDDABLE)));
+    }
+
+    private Optional<TypeElement> embedding(VariableElement field) {
+        if (has(field, CONVERT) || field.asType().getKind() != TypeKind.DECLARED) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(types.asElement(field.asType())).filter(TypeElement.class::isInstance)
+                .map(TypeElement.class::cast)
+                .filter(target -> has(target, EMBEDDABLE) && !has(target, ENTITY));
     }
 
     private TypeMirror memberType(TypeElement owner, VariableElement field) {
