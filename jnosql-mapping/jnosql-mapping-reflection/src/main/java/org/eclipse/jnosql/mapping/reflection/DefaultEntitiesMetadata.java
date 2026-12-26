@@ -28,13 +28,10 @@ import org.eclipse.jnosql.mapping.metadata.GroupEntityMetadata;
 import org.eclipse.jnosql.mapping.metadata.InheritanceMetadata;
 import org.eclipse.jnosql.mapping.metadata.ProjectionMetadata;
 
-import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.logging.Logger;
@@ -65,8 +62,6 @@ public class DefaultEntitiesMetadata implements EntitiesMetadata {
     @Inject
     private GroupEntityMetadata extension;
 
-    private EntityValidator validator;
-
     /**
      * Creates the default entity metadata registry.
      */
@@ -80,22 +75,12 @@ public class DefaultEntitiesMetadata implements EntitiesMetadata {
         this.findByMappingName = new ConcurrentHashMap<>();
     }
 
-    DefaultEntitiesMetadata(GroupEntityMetadata extension, EntityValidator validator) {
-        this();
-        this.extension = extension;
-        this.validator = validator;
-    }
-
     /**
      * Initializes discovered entity metadata.
      */
     @PostConstruct
     void init() {
         LOGGER.fine(() -> "Init DefaultEntitiesMetadata");
-        if (validator == null) {
-            validator = EntityValidator.fromConfiguration();
-        }
-        validator.validate(this::discoveredEntities);
         classes.putAll(extension.classes());
         extension.classes().values().forEach(e -> findByMappingName.put(e.mappingName(), e));
         classes.values().forEach(r -> findByClassName.put(r.className(), r));
@@ -108,15 +93,8 @@ public class DefaultEntitiesMetadata implements EntitiesMetadata {
         LOGGER.fine(() -> "DefaultEntitiesMetadata initialized with " + mappings.size() + " entities.");
     }
 
-    private Collection<EntityMetadata> discoveredEntities() {
-        Set<EntityMetadata> entities = new LinkedHashSet<>(extension.classes().values());
-        entities.addAll(extension.mappings().values());
-        return entities;
-    }
-
     EntityMetadata load(Class<?> type) {
         EntityMetadata metadata = converter.apply(type);
-        validator.validate(metadata);
         if (metadata.hasEntityName()) {
             mappings.put(metadata.name().toUpperCase(Locale.US), metadata);
         }
