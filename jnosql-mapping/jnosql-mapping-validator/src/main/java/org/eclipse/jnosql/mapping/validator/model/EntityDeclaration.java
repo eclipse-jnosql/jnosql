@@ -16,10 +16,11 @@ package org.eclipse.jnosql.mapping.validator.model;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The declaration facts of a persistence type that the entity and identifier rules validate: its mapping roles,
- * its Java kind, its effective mapped attributes and the parameters of its persistence constructor.
+ * its Java kind, its effective mapped attributes and its declared constructors.
  * It is plain immutable data, so the rules do not depend on how it was read, whether by the annotation
  * processor at build time or by another producer.
  * Internal implementation; not part of the supported API.
@@ -32,14 +33,17 @@ import java.util.Objects;
  * @param embeddable        whether the type declares the embeddable role
  * @param abstractType      whether the type cannot be instantiated, such as an abstract hierarchy root
  * @param unsupportedKind   whether the Java kind can never be an entity: interfaces, annotation types and enums
- * @param attributes        the effective mapped attributes, including inherited ones
- * @param constructorParameters the mapped parameters of the persistence constructor, empty when it cannot be
- *                          determined unambiguously
+ * @param innerClass        whether the type is a non-static member class, which needs an enclosing instance
+ * @param record            whether the type is a record
+ * @param attributes        the effective mapped instance fields, including inherited ones
+ * @param staticMembers     the static fields that carry persistence annotations
+ * @param constructors      the declared constructors, including implicit ones
  */
 public record EntityDeclaration(String qualifiedName, String simpleName, String kind, boolean entity,
                                 boolean mappedSuperclass, boolean embeddable, boolean abstractType,
-                                boolean unsupportedKind, List<AttributeDeclaration> attributes,
-                                List<ParameterDeclaration> constructorParameters) {
+                                boolean unsupportedKind, boolean innerClass, boolean record,
+                                List<AttributeDeclaration> attributes, List<StaticMember> staticMembers,
+                                List<ConstructorDeclaration> constructors) {
 
     /**
      * Creates the declaration.
@@ -51,8 +55,8 @@ public record EntityDeclaration(String qualifiedName, String simpleName, String 
         Objects.requireNonNull(simpleName, "simpleName is required");
         Objects.requireNonNull(kind, "kind is required");
         attributes = List.copyOf(Objects.requireNonNull(attributes, "attributes is required"));
-        constructorParameters = List.copyOf(Objects.requireNonNull(constructorParameters,
-                "constructorParameters is required"));
+        staticMembers = List.copyOf(Objects.requireNonNull(staticMembers, "staticMembers is required"));
+        constructors = List.copyOf(Objects.requireNonNull(constructors, "constructors is required"));
     }
 
     /**
@@ -72,5 +76,54 @@ public record EntityDeclaration(String qualifiedName, String simpleName, String 
      */
     public boolean hasConflictingRoles() {
         return entity && mappedSuperclass;
+    }
+
+    /**
+     * Indicates whether the type is an entity or embeddable that must be instantiated by the mapping, so abstract
+     * types, unsupported kinds and role conflicts are excluded. It does not require an identifier.
+     *
+     * @return {@code true} when a persistence constructor is required
+     */
+    public boolean requiresPersistenceConstructor() {
+        return (entity || embeddable) && !abstractType && !unsupportedKind && !hasConflictingRoles();
+    }
+
+    /**
+     * Returns the constructors that qualify as explicit persistence constructors.
+     *
+     * @return the constructors with at least one annotated parameter
+     */
+    public List<ConstructorDeclaration> annotatedConstructors() {
+        return constructors.stream().filter(ConstructorDeclaration::isAnnotated).toList();
+    }
+
+    /**
+     * Indicates whether a no-argument constructor exists, which takes precedence over annotated constructors.
+     *
+     * @return {@code true} when a no-argument constructor is declared
+     */
+    public boolean hasNoArgConstructor() {
+        return constructors.stream().anyMatch(ConstructorDeclaration::isNoArg);
+    }
+
+    /**
+     * Returns the annotated constructor that is not shadowed by a no-argument constructor.
+     *
+     * @return the single annotated constructor when it is the one the mapping selects, otherwise empty
+     */
+    public Optional<ConstructorDeclaration> selectedAnnotatedConstructor() {
+        List<ConstructorDeclaration> annotated = annotatedConstructors();
+        return annotated.size() == 1 && !hasNoArgConstructor() ? Optional.of(annotated.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * Returns the mapped parameters of the single annotated constructor, whether or not a no-argument
+     * constructor takes precedence, so identifier rules see the declared identifier parameter.
+     *
+     * @return the mapped parameters, empty when there is not exactly one annotated constructor
+     */
+    public List<ParameterDeclaration> constructorParameters() {
+        List<ConstructorDeclaration> annotated = annotatedConstructors();
+        return annotated.size() == 1 ? annotated.getFirst().mappedParameters() : List.of();
     }
 }
