@@ -45,6 +45,6 @@ public record DefaultQueryCondition(QueryValue<?> leftOperand, Condition conditi
 
     @Override
     public String toString() {
-        return leftOperand + " " + condition + " " + rightOperand;
+        return QueryConditionFormatter.format(this);
     }
 }
