@@ -14,6 +14,7 @@ package org.eclipse.jnosql.communication.query.data;
 import jakarta.data.Sort;
 import org.eclipse.jnosql.communication.query.SelectQuery;
 import org.eclipse.jnosql.communication.query.Where;
+import org.eclipse.jnosql.communication.query.format.SelectQueryFormatter;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,5 +39,10 @@ record JDQLSelectQuery(List<String> fields, String entity, List<Sort<?>> orderBy
     @Override
     public boolean isCount() {
         return count;
+    }
+
+    @Override
+    public String toString() {
+        return SelectQueryFormatter.format(this);
     }
 }
