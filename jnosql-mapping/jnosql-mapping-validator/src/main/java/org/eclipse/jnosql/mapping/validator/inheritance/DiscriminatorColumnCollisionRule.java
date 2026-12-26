@@ -14,9 +14,10 @@
  */
 package org.eclipse.jnosql.mapping.validator.inheritance;
 
+import org.eclipse.jnosql.mapping.validator.attribute.EffectivePaths;
+import org.eclipse.jnosql.mapping.validator.attribute.PersistentPath;
 import org.eclipse.jnosql.mapping.validator.diagnostic.ValidationViolation;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
-import org.eclipse.jnosql.mapping.validator.model.AttributeDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.InheritanceCatalog;
 import org.eclipse.jnosql.mapping.validator.model.InheritanceNode;
@@ -31,8 +32,9 @@ import java.util.stream.Collectors;
 
 /**
  * INH-003: the effective discriminator column of a hierarchy must not be the effective name of a persistent
- * attribute of any known member of the hierarchy. The column is the default when it is not declared, and the
- * attributes include the inherited ones. A property shared by several members is reported once.
+ * path of any known member of the hierarchy. The column is the default when it is not declared, and the
+ * paths include the inherited attributes and the attributes of flat embeddables, which share the namespace of
+ * their owner, and the names of groups. A path shared by several members is reported once.
  */
 final class DiscriminatorColumnCollisionRule implements ValidationRule<InheritanceCatalog> {
 
@@ -44,27 +46,30 @@ final class DiscriminatorColumnCollisionRule implements ValidationRule<Inheritan
                 .collect(Collectors.toMap(EntityDeclaration::qualifiedName, Function.identity(),
                         (first, second) -> first));
         return DiscriminatorNamespaces.of(catalog).stream()
-                .flatMap(namespace -> collisions(namespace, declarations).stream()).toList();
+                .flatMap(namespace -> collisions(namespace, catalog, declarations).stream()).toList();
     }
 
     private static List<ValidationViolation> collisions(DiscriminatorNamespace namespace,
+                                                        InheritanceCatalog catalog,
                                                         Map<String, EntityDeclaration> declarations) {
         Set<String> reported = new HashSet<>();
         List<ValidationViolation> violations = new ArrayList<>();
         namespace.members().stream().filter(member -> declarations.containsKey(member.qualifiedName()))
-                .forEach(member -> declarations.get(member.qualifiedName()).attributes().stream()
-                        .filter(attribute -> attribute.name().equals(namespace.column()))
-                        .filter(attribute -> reported.add(attribute.property()))
-                        .forEach(attribute -> violations.add(violation(namespace, member, attribute))));
+                .forEach(member -> EffectivePaths.of(declarations.get(member.qualifiedName()),
+                                catalog.declarations()).paths().stream()
+                        .filter(path -> path.namespace().isEmpty() && path.storageName().equals(namespace.column()))
+                        .filter(path -> reported.add(path.logicalPath()))
+                        .forEach(path -> violations.add(violation(namespace, member, path))));
         return violations;
     }
 
     private static ValidationViolation violation(DiscriminatorNamespace namespace, InheritanceNode member,
-                                                 AttributeDeclaration attribute) {
-        return new ValidationViolation(ID, member.qualifiedName(), attribute.property(),
+                                                 PersistentPath path) {
+        String kind = path.logicalPath().contains(".") ? "path" : "attribute";
+        return new ValidationViolation(ID, member.qualifiedName(), path.property(),
                 "The discriminator column '" + namespace.column() + "' configured for the "
-                        + namespace.root().simpleName() + " hierarchy conflicts with the persistent attribute "
-                        + attribute.property() + " of " + member.simpleName() + ".",
+                        + namespace.root().simpleName() + " hierarchy conflicts with the persistent " + kind + " "
+                        + path.logicalPath() + " of " + member.simpleName() + ".",
                 "Rename the discriminator column or the mapped attribute.");
     }
 }
