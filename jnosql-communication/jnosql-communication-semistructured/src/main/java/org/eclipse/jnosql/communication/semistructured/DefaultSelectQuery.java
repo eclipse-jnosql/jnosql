@@ -72,6 +72,11 @@ public record DefaultSelectQuery(long limit, long skip, String name,
     }
 
 
+    @Override
+    public String toString() {
+        return SelectQueryFormatter.format(this);
+    }
+
     static SelectQuery countBy(SelectQuery query) {
         return new DefaultSelectQuery(0, 0, query.name(), query.columns(),
                 Collections.emptyList(), query.condition().orElse(null), true);

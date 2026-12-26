@@ -14,6 +14,7 @@ package org.eclipse.jnosql.communication.query.data;
 import org.eclipse.jnosql.communication.query.UpdateItem;
 import org.eclipse.jnosql.communication.query.UpdateQuery;
 import org.eclipse.jnosql.communication.query.Where;
+import org.eclipse.jnosql.communication.query.format.UpdateQueryFormatter;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,5 +24,10 @@ record JDQLUpdateQuery(String entity, List<UpdateItem> set, Where condition) imp
     @Override
     public Optional<Where> where() {
         return Optional.ofNullable(condition);
+    }
+
+    @Override
+    public String toString() {
+        return UpdateQueryFormatter.format(this);
     }
 }

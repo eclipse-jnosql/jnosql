@@ -15,6 +15,7 @@ package org.eclipse.jnosql.communication.query.method;
 import jakarta.data.Sort;
 import org.eclipse.jnosql.communication.query.SelectQuery;
 import org.eclipse.jnosql.communication.query.Where;
+import org.eclipse.jnosql.communication.query.format.SelectQueryFormatter;
 
 import java.util.Collections;
 import java.util.List;
@@ -105,6 +106,6 @@ final class MethodSelectQuery  implements SelectQuery {
 
     @Override
     public String toString() {
-        return entity + " where " + where + " orderBy " + sorts + " limit " + limit + " count " + count;
+        return SelectQueryFormatter.format(this);
     }
 }

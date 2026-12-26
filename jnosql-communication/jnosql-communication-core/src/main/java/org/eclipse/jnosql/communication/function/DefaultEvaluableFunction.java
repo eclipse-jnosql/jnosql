@@ -11,6 +11,7 @@
  */
 package org.eclipse.jnosql.communication.function;
 
+import org.eclipse.jnosql.communication.format.FunctionFormatter;
 import org.eclipse.jnosql.communication.TypeSupplier;
 import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.Value;
@@ -77,7 +78,7 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
 
     @Override
     public String toString() {
-        return "EvaluableFunction{" + function + ", arguments=" + arguments + '}';
+        return FunctionFormatter.format(this);
     }
 
     private Value evaluated() {

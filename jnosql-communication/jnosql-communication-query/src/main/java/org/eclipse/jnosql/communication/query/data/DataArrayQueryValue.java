@@ -11,6 +11,7 @@
  */
 package org.eclipse.jnosql.communication.query.data;
 
+import org.eclipse.jnosql.communication.query.format.QueryValueFormatter;
 import org.eclipse.jnosql.communication.query.ArrayQueryValue;
 import org.eclipse.jnosql.communication.query.QueryValue;
 
@@ -20,5 +21,10 @@ record DataArrayQueryValue(List<QueryValue<?>> values)implements ArrayQueryValue
     @Override
     public QueryValue<?>[] get() {
         return values.toArray(new QueryValue[0]);
+    }
+
+    @Override
+    public String toString() {
+        return QueryValueFormatter.format(this);
     }
 }

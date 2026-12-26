@@ -11,6 +11,7 @@
  */
 package org.eclipse.jnosql.communication.query.data;
 
+import org.eclipse.jnosql.communication.query.format.QueryConditionFormatter;
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.query.ConditionQueryValue;
 import org.eclipse.jnosql.communication.query.QueryCondition;
@@ -44,6 +45,6 @@ record LogicalQueryCondition(Condition condition, ConditionQueryValue rightOpera
 
     @Override
     public String toString() {
-        return condition + " " + rightOperand;
+        return QueryConditionFormatter.format(this);
     }
 }

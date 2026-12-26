@@ -55,10 +55,11 @@ class MethodSelectQueryTest {
             soft.assertThatThrownBy(() -> query.orderBy().add(sort))
                     .isInstanceOf(UnsupportedOperationException.class);
             soft.assertThat(query.toString())
-                    .contains("Person")
-                    .contains("where")
-                    .contains("limit 10")
-                    .contains("count true");
+                    .contains("SELECT COUNT(THIS)")
+                    .contains("FROM Person")
+                    .contains("WHERE")
+                    .contains("ORDER BY")
+                    .contains("LIMIT 10");
         });
     }
 
@@ -73,9 +74,7 @@ class MethodSelectQueryTest {
             soft.assertThat(query.isCount()).isFalse();
             soft.assertThat(query.orderBy()).isEmpty();
             soft.assertThat(query.toString())
-                    .contains("City")
-                    .contains("limit 5")
-                    .contains("count false");
+                    .isEqualTo("FROM City LIMIT 5");
         });
     }
 

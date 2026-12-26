@@ -11,6 +11,8 @@
  */
 package org.eclipse.jnosql.communication.query;
 
+import org.eclipse.jnosql.communication.format.LiteralFormatter;
+
 
 /**
  * Query value wrapper for enum values.
@@ -22,6 +24,11 @@ public record EnumQueryValue(Enum<?> value) implements QueryValue<Enum<?>> {
     @Override
     public Enum<?> get() {
         return value;
+    }
+
+    @Override
+    public String toString() {
+        return LiteralFormatter.format(value);
     }
 
     @Override

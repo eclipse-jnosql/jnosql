@@ -11,11 +11,18 @@
  */
 package org.eclipse.jnosql.communication.function;
 
+import org.eclipse.jnosql.communication.format.FunctionFormatter;
+
 import java.util.List;
 
 record DefaultNativeFunction(String name, List<FunctionArgument> arguments) implements NativeFunction {
 
     DefaultNativeFunction {
         arguments = List.copyOf(arguments);
+    }
+
+    @Override
+    public String toString() {
+        return FunctionFormatter.format(this);
     }
 }

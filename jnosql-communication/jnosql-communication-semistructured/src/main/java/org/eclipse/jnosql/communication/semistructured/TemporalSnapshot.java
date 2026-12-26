@@ -81,10 +81,11 @@ final class TemporalSnapshot {
 
     private static Value capture(Value value) {
         if (value instanceof ParamValue param) {
-            return Value.of(param.get());
+            return BoundParameter.of(param);
         }
         if (value.get() instanceof List<?> items) {
-            return Value.of(items.stream().map(item -> item instanceof Value v ? capture(v).get() : item).toList());
+            return Value.of(items.stream().map(item -> item instanceof ParamValue param ? BoundParameter.of(param)
+                    : item instanceof Value v ? capture(v).get() : item).toList());
         }
         return value;
     }

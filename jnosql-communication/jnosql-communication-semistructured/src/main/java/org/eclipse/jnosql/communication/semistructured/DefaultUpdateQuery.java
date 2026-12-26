@@ -28,4 +28,9 @@ record DefaultUpdateQuery(String name, List<Element> set, CriteriaCondition crit
     public SelectQuery toSelectQuery() {
         return new DefaultSelectQuery(0, 0, name, emptyList(), emptyList(), criteriaCondition, false);
     }
+
+    @Override
+    public String toString() {
+        return UpdateQueryFormatter.format(this);
+    }
 }
