@@ -21,6 +21,7 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 - Improve the human-readable `toString()` of query values, functions and operands, showing literals, parameters, attribute references and scalar expressions without evaluating them or exposing bound values
 - Improve the human-readable `toString()` of query conditions, preserving boolean grouping and operator precedence
 - Improve the human-readable `toString()` of SELECT, DELETE and UPDATE queries in the query module, shared by parsed and method-name queries
+- Improve the human-readable `toString()` of the semistructured SELECT, DELETE and UPDATE execution queries, including pagination, without evaluating lazy values or exposing bound parameters
 - Update Jakarta Data to version 1.1.0-M2
 - Allow to provider define the id name, overriding the value from Id annotation
 - Deprecated old engine to Jakarta NoSQL Repositories
