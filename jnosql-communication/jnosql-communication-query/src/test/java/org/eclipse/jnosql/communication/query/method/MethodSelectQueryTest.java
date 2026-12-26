@@ -59,7 +59,7 @@ class MethodSelectQueryTest {
                     .contains("FROM Person")
                     .contains("WHERE")
                     .contains("ORDER BY")
-                    .contains("[LIMIT 10]");
+                    .contains("LIMIT 10");
         });
     }
 
@@ -74,7 +74,7 @@ class MethodSelectQueryTest {
             soft.assertThat(query.isCount()).isFalse();
             soft.assertThat(query.orderBy()).isEmpty();
             soft.assertThat(query.toString())
-                    .isEqualTo("FROM City [LIMIT 5]");
+                    .isEqualTo("FROM City LIMIT 5");
         });
     }
 
