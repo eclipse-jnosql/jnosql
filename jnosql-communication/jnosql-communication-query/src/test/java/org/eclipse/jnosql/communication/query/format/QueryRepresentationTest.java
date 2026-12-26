@@ -108,7 +108,7 @@ class QueryRepresentationTest {
         var select = new SelectMethodQueryParser().apply("findByNameOrderByAgeDesc", "Person").toString();
         assertThat(select).startsWith("FROM Person WHERE name = ").endsWith("ORDER BY age DESC");
         assertThat(new SelectMethodQueryParser().apply("countBy", "Person")).hasToString("SELECT COUNT(THIS) FROM Person");
-        assertThat(new SelectMethodQueryParser().apply("findFirst3By", "Person")).hasToString("FROM Person [LIMIT 3]");
+        assertThat(new SelectMethodQueryParser().apply("findFirst3By", "Person")).hasToString("FROM Person LIMIT 3");
         assertThat(new DeleteByMethodQueryParser().apply("deleteByAge", "Person").toString())
                 .startsWith("DELETE FROM Person WHERE age = ");
     }
@@ -128,7 +128,7 @@ class QueryRepresentationTest {
             public boolean isCount() { return false; }
         });
         assertThat(query.orderBy()).hasSize(1);
-        assertThat(rendered).isEqualTo("FROM Product ORDER BY name ASC, price DESC, code ASC [IGNORE CASE] [SKIP 5] [LIMIT 10]");
+        assertThat(rendered).isEqualTo("FROM Product ORDER BY name ASC, price DESC, code ASC [IGNORE CASE] LIMIT 10 OFFSET 5");
     }
 
     @Test
