@@ -54,7 +54,7 @@ public final class FunctionFormatter {
         return switch (value) {
             case ParamValue parameter -> Fragment.atom(ParameterFormatter.of(parameter.getName()));
             case EvaluableFunction function -> fragment(function);
-            case ReadableValue readable -> Fragment.atom(readable.readable());
+            case ReadableValue readable -> readable.fragment();
             default -> Fragment.atom(OPAQUE_VALUE);
         };
     }
