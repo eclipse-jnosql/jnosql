@@ -1,0 +1,295 @@
+= Persistence Validation
+:toc: auto
+
+Eclipse JNoSQL can validate Jakarta NoSQL persistence declarations while the application is compiled.
+The validation is a standard Java annotation processor shipped in `jnosql-mapping-validator`.
+This is the canonical guide for the feature; the repository README and the module README link here.
+
+== Purpose
+
+A mapping mistake, such as two identifiers or two attributes stored under the same name, is normally found only
+when the entity is first used at runtime, or silently ignored by the mapping.
+The processor reports these mistakes as compiler diagnostics, at the offending source declaration, with a stable rule
+identifier and a corrective action:
+
+----
+[JNoSQL ID-002] Entity Customer declares multiple logical identifiers: id and legacyId. Retain a single effective identifier.
+----
+
+This is *persistence declaration validation*. It is not Jakarta Validation (Bean Validation): it does not check
+instance values, does not need a validation provider and never sees application data.
+
+The processor is independent of the reflection mapping, of JNoSQL Lite, of CDI, of database drivers and of any
+database connection. It only inspects compiler metadata (`TypeElement`, `TypeMirror`, annotation mirrors); it does
+not load, reflect on or instantiate application classes, and it does not execute converters.
+This feature does *not* add validation at application runtime: changing runtime behavior or runtime configuration
+has no effect on diagnostics.
+
+== Using the processor
+
+=== Availability is not activation
+
+Adding `jnosql-mapping-validator` to the classpath does *not* by itself make the compiler run the processor.
+The artifact registers the processor with the standard `META-INF/services/javax.annotation.processing.Processor`
+file, but whether the compiler discovers it from the classpath depends on the compiler:
+
+* With the JDK 25 `javac` that was used to verify this guide, a processor found only on the classpath is *not* run.
+  Annotation processing must be requested with `-proc:full`, or the processor placed on the processor path.
+* An explicit processor path (`-processorpath`, or `annotationProcessorPaths` in Maven) activates the processor
+  with the JDK that was tested here, in plain `javac` and in Maven.
+
+Only JDK 25 was available for verification. The module targets Java 21, the minimum version of JNoSQL 2.0.
+Check the behavior of your own JDK before relying on classpath discovery, and prefer the explicit processor path.
+
+=== Maven
+
+The coordinates are `org.eclipse.jnosql.mapping:jnosql-mapping-validator`.
+Put it on the processor path of `maven-compiler-plugin`; it is not needed at runtime:
+
+[source,xml]
+----
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <release>21</release>
+        <annotationProcessorPaths>
+            <path>
+                <groupId>org.eclipse.jnosql.mapping</groupId>
+                <artifactId>jnosql-mapping-validator</artifactId>
+                <version>${jnosql.version}</version>
+            </path>
+        </annotationProcessorPaths>
+        <compilerArgs>
+            <arg>-Ajnosql.mapping.validation.mode=ERROR</arg>
+        </compilerArgs>
+    </configuration>
+</plugin>
+----
+
+The processor does not claim any annotation, so other processors, such as the one of JNoSQL Lite, still receive
+them. When `annotationProcessorPaths` is declared, every processor the project needs must be listed in it,
+including those that were previously discovered from the classpath.
+
+=== Plain `javac`
+
+[source,shell]
+----
+javac -proc:full -processorpath jnosql-mapping-validator.jar \
+      -cp jakarta.nosql-api.jar -Ajnosql.mapping.validation.mode=ERROR Model.java
+----
+
+== Configuration
+
+The mode is the compiler option `-Ajnosql.mapping.validation.mode`. There is one option for all rules; there are no
+per-category options.
+
+[cols="1,4"]
+|===
+| Mode | Behavior
+
+| `ERROR` | The default when the option is absent. Violations are compiler errors and the build fails.
+| `WARN` | Violations are compiler warnings with the same text. They do not fail the build on their own.
+| `OFF` | The processor does nothing: no declaration is read and no rule runs. The normal Java checks stay in force.
+|===
+
+Any other value is a compiler error:
+
+----
+error: [JNoSQL] Invalid value 'LOUD' for the configuration property 'jnosql.mapping.validation.mode'. Supported values: ERROR, WARN, OFF. Pass it as -Ajnosql.mapping.validation.mode=<mode>.
+----
+
+The mode is read from the compilation. A runtime configuration property or an environment variable does not
+change a compilation that has already taken place.
+
+=== Maven examples
+
+[source,xml]
+----
+<compilerArgs><arg>-Ajnosql.mapping.validation.mode=ERROR</arg></compilerArgs>
+<compilerArgs><arg>-Ajnosql.mapping.validation.mode=WARN</arg></compilerArgs>
+<compilerArgs><arg>-Ajnosql.mapping.validation.mode=OFF</arg></compilerArgs>
+----
+
+All three were compiled in a consuming Maven project: `ERROR` failed the build with the diagnostics shown below,
+`WARN` and `OFF` produced a successful build (`WARN` printed the same text as warnings).
+
+== Migration
+
+Declarations that the runtime tolerated before can now fail the build in the default `ERROR` mode, which is the
+intended behavior change. To adopt the processor in an existing application:
+
+. Activate it with `-Ajnosql.mapping.validation.mode=WARN` and build.
+. Fix the reported declarations. Each message names the rule and the corrective action.
+. Switch to `ERROR`, so new violations fail the build.
+
+Use `OFF` to disable the processor temporarily. Valid mappings are never reported.
+
+== Diagnostics
+
+Diagnostics have the form `[JNoSQL <RULE>] <subject> <problem>. <correction>` and are attached to the source
+declaration (type or member) whenever the compiler can locate it. They contain names from the source only, never
+instance values. Each underlying problem is reported by one owning rule, once, even across processing rounds.
+A diagnostic is repeated neither by a more general rule nor by a later round.
+
+== Rule reference
+
+Rules marked *conditional* apply only when the mapping contract establishes the invalid case; the others apply to
+every relevant declaration. Embeddable rules EMB-005, EMB-006 and EMB-010 are shared references, not independent
+violations: constructor, attribute and converter problems of an embeddable are reported by the `CTR`, `ATR` and `CNV`
+rules under their own identifiers.
+
+=== Entity (ENT)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| ENT-001 | A concrete entity has no effective mapped attributes. An identifier-only entity is valid. | Map at least one attribute.
+| ENT-002 | A type is both `@Entity` and `@MappedSuperclass`. | Choose one role.
+| ENT-003 (conditional) | An entity is an interface, annotation type or enum. Records, classes, abstract classes and static nested classes are valid. | Use a class or a record.
+|===
+
+=== Identifier (ID)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| ID-001 | An entity has no effective identifier. *Not enforced by the processor*: whether an identifier is required depends on the database model (key-value requires one, time series does not), which the compiler cannot know. The rule exists in the validator for callers that know the requirement. | -
+| ID-002 | Several distinct logical identifiers, local or inherited. A record component, its field and its constructor parameter count once. | Retain a single `@Id`.
+| ID-003 (conditional) | An identifier of a collection or map type. Unknown or provider-specific types are never reported. | Use a single-value type.
+| ID-004 | The identifier parameter of the persistence constructor does not bind the identifier by name or type. | Align the annotation, the name and the type.
+|===
+
+=== Constructor (CTR)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| CTR-001 | A concrete entity or embeddable has no eligible constructor (a no-argument one, or one with `@Id`/`@Column` parameters). Overloads are valid when one is eligible. | Add an eligible constructor.
+| CTR-002 | More than one constructor is annotated as the persistence constructor. | Keep one.
+| CTR-003 (conditional) | The selected annotated constructor of a class has an unmapped parameter. Records are exempt. | Map every parameter.
+| CTR-004 | A mapped parameter binds no attribute, binds a type-incompatible one, or two parameters bind the same name. | Align name and type.
+| CTR-005 (conditional) | The persistence constructor belongs to a non-static member class. | Make the class static or top-level.
+|===
+
+=== Persistent attribute (ATR)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| ATR-001 | Distinct properties resolve to the same effective name. Identifiers sharing a name are ID-002; embedded attributes are checked by EMB-007/008; discriminator collisions by INH-003. | Assign distinct names.
+| ATR-002 (conditional) | `@Id` and `@Column` state different explicit names. | State one name.
+| ATR-003 (conditional) | A static field is mapped. | Remove the annotation or the modifier.
+|===
+
+ATR-004 is not implemented: no structurally invalid case is provable from the specification.
+
+=== Converter (CNV)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| CNV-001 | A converter does not implement `AttributeConverter`, or an auto-applied converter has no determinable entity-side type. | Implement the contract.
+| CNV-002 | The entity-side type of an explicit converter is incompatible with the attribute type (generics and boxing resolved; unresolved types are never reported). | Select a compatible converter.
+| CNV-004 (conditional) | Two auto-applied converters for the same entity-side type. An explicit `@Convert` is a valid override. | Keep one.
+| CNV-005 (conditional) | A converter on an unmapped static field. | Remove it.
+| CNV-006 (conditional) | A converter that is a non-static inner class or an enum. Visibility and constructor shape are never reported. | Use a top-level or static class.
+|===
+
+CNV-003 is not implemented: no structurally invalid case is provable.
+
+=== Inheritance (INH)
+
+The discriminator namespace is the `@Inheritance` entity root and its direct entity subclasses. The default value is
+the simple class name and the default column is `dtype`; defaults are never required to be declared.
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| INH-001 (conditional) | `@Inheritance` on a non-entity, `@DiscriminatorValue` on a non-concrete type, or a subtype `@DiscriminatorColumn` that differs from its root (the mapping reads the column from the root). | Move or remove the annotation.
+| INH-002 | Concrete types of one namespace have the same effective value (explicit or default). Independent hierarchies may reuse a value. | Assign unique values.
+| INH-003 | The discriminator column equals the effective name of a persistent path of a known member, including inherited attributes, flat embedded paths and group names. | Rename the column or the attribute.
+|===
+
+INH-004 is not implemented: the cases that remain are owned by ID-002, ATR-001, ENT-002 and the constructor rules.
+
+=== Embeddable (EMB)
+
+[cols="1,3,3"]
+|===
+| Rule | Violation | Correction
+
+| EMB-001 | A type is both `@Entity` and `@Embeddable`. | Choose one role.
+| EMB-003 | An embeddable declares or inherits an identifier. | Remove it; identity belongs to the owning entity.
+| EMB-004 (conditional) | An embeddable has no persistent attributes; the contract needs at least one. | Map an attribute.
+| EMB-007 | Distinct effective paths resolve to the same name in the owner namespace, which flat embeddables share. | Rename one attribute or use grouping.
+| EMB-008 | Distinct effective paths collide within a group, or a group name collides with another name. The same grouping embeddable used by several attributes is valid. | Rename a path or group.
+| EMB-009 (conditional) | A chain of flat embedded attributes leads back to a type. Chains that cross a grouping attribute and repeated non-recursive use are valid. | Break the recursion or use grouping.
+|===
+
+EMB-002 is not implemented: no combination of embeddable and other roles is established as invalid.
+
+Names are resolved as the mapping does. A flat embedded attribute keeps its own name and shares the namespace of its
+owner (`address.city` is stored as `city`); a grouping attribute opens a namespace named after the attribute. No
+separator is assumed. A logical path (`address.country.code`) is kept apart from its storage name and namespace.
+
+== Verified examples
+
+Compiled with the processor in `ERROR` mode (`Model.java` line numbers omitted):
+
+[source,java]
+----
+@Entity class Empty { String ignored; }
+@Entity class Customer { @Id String id; @Id String legacyId; }
+@Entity class Pair { @Id String id; @Column("label") String name; @Column("label") String title; }
+@Entity class Account { @Id String id; @Convert(NumberConverter.class) @Column String balance; } // converts Integer
+@Entity @Inheritance abstract class Payment { @Id String id; }
+@Entity @DiscriminatorValue("card") class CardPayment extends Payment { }
+@Entity @DiscriminatorValue("card") class GiftCardPayment extends Payment { }
+@Embeddable class Address { @Column String city; }
+@Entity class Order { @Id String id; @Column Address address; @Column("city") String town; }
+@Embeddable class Node { @Column String value; @Column Node next; }
+----
+
+----
+[JNoSQL ENT-001] Entity Empty does not declare or inherit any persistent attributes. Annotate persistent properties with supported Jakarta NoSQL mapping annotations.
+[JNoSQL ID-002] Entity Customer declares multiple logical identifiers: id and legacyId. Retain a single effective identifier.
+[JNoSQL ATR-001] Entity Pair declares multiple persistent properties mapped to label: name and title. Assign distinct persistent names.
+[JNoSQL CNV-002] Converter NumberConverter cannot convert the persistent attribute Account.balance of type String, because it converts Integer. Select a compatible converter.
+[JNoSQL INH-002] CardPayment and GiftCardPayment declare the same effective discriminator value 'card' within the Payment hierarchy. Assign unique discriminator values.
+[JNoSQL EMB-007] Order declares two persistent paths resolving to city: address.city and town. Rename one mapped attribute or choose a supported non-conflicting embedding strategy.
+[JNoSQL EMB-009] Embeddable Node is embedded recursively through flat mappings: Node.next -> Node. Break the recursion or use the grouping embedding.
+----
+
+Ambiguous constructors are reported as
+`[JNoSQL CTR-002] Entity Ambiguous declares multiple annotated persistence constructors: Ambiguous(String), Ambiguous(String, String). Retain one unambiguous persistence constructor.`
+A type that is both entity and embeddable gives
+`[JNoSQL EMB-001] Type Both declares both the entity and the embeddable roles. Choose the intended mapping role.`
+
+Valid declarations, which produce no diagnostic: an entity with only an `@Id`, a record entity, overloaded
+constructors with one eligible, an entity extending an `@Inheritance` root with distinct or default values, two
+independent hierarchies reusing a discriminator value, and a grouping embeddable used twice
+(`@Column Address billing, @Column Address shipping`).
+
+== Limitations
+
+* *Partial visibility.* The compiler sees only the types of the current compilation and what is on its classpath.
+  Hierarchy rules (INH) and path rules (EMB) check the known types; a collision with a subtype or embeddable that is
+  not visible is not reported, and the processor never claims a hierarchy has globally unique values. State is kept
+  across processing rounds of one compilation, so a type generated by another processor is validated when it appears.
+  Unresolved types are skipped, never reported. The classpath is not scanned for subtypes.
+* *Converters and embedding.* Auto-applied converters are not considered when deciding whether an attribute is
+  embedded; only an explicit `@Convert` takes precedence. Generic arguments of an embedded type, such as
+  `Box<Address>`, are not resolved per use site.
+* *Embeddable declarations.* Embeddable declaration rules cover the embeddables the processor sees: annotated in the
+  compilation or reached from an entity attribute.
+* *Identifier requirement.* ID-001 is not enforced (see above).
+* *Build time only.* Nothing is validated at application runtime, and repository or query validation is not part of this
+  feature; it is planned separately (issues 860 and 861).
+* *Activation.* Classpath discovery depends on the JDK; see <<Availability is not activation>>.
