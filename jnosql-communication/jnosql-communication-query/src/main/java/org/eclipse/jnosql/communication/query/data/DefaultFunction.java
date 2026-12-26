@@ -11,9 +11,9 @@
  */
 package org.eclipse.jnosql.communication.query.data;
 
+import org.eclipse.jnosql.communication.query.format.QueryValueFormatter;
 import org.eclipse.jnosql.communication.query.Function;
 
-import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -31,6 +31,6 @@ record DefaultFunction(String name, Object... params) implements Function {
 
     @Override
     public String toString() {
-        return name + "(" + Arrays.toString(params) + ")";
+        return QueryValueFormatter.function(this).text();
     }
 }

@@ -12,6 +12,7 @@
 package org.eclipse.jnosql.communication.query.data;
 
 
+import org.eclipse.jnosql.communication.format.ParameterFormatter;
 import org.eclipse.jnosql.communication.query.ParamQueryValue;
 
 /**
@@ -27,7 +28,7 @@ public record DefaultQueryValue(String value) implements ParamQueryValue {
 
     @Override
     public String toString() {
-        return "@" + value;
+        return ParameterFormatter.of(value);
     }
 
     /**

@@ -20,6 +20,8 @@ module org.eclipse.jnosql.communication.core {
     exports org.eclipse.jnosql.communication;
     exports org.eclipse.jnosql.communication.function;
     exports org.eclipse.jnosql.communication.util;
+    exports org.eclipse.jnosql.communication.format to org.eclipse.jnosql.communication.query,
+            org.eclipse.jnosql.communication.semistructured;
     opens org.eclipse.jnosql.communication;
     opens org.eclipse.jnosql.communication.reader;
     opens org.eclipse.jnosql.communication.writer;

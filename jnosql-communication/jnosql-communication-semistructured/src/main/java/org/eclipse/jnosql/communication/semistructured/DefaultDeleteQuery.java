@@ -59,5 +59,10 @@ public record DefaultDeleteQuery(String name, CriteriaCondition criteriaConditio
         return Objects.hash(name, criteriaCondition, columns);
     }
 
+    @Override
+    public String toString() {
+        return DeleteQueryFormatter.format(this);
+    }
+
 
 }

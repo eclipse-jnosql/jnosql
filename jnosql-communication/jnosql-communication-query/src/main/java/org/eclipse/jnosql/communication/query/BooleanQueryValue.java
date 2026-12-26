@@ -11,6 +11,8 @@
  */
 package org.eclipse.jnosql.communication.query;
 
+import org.eclipse.jnosql.communication.format.LiteralFormatter;
+
 
 /**
  * Boolean is a data type that has one of two possible values (usually denoted true and false) which is intended to
@@ -29,6 +31,11 @@ public record BooleanQueryValue(boolean value) implements QueryValue<Boolean> {
     @Override
     public Boolean get() {
         return value;
+    }
+
+    @Override
+    public String toString() {
+        return LiteralFormatter.format(value);
     }
 
 }

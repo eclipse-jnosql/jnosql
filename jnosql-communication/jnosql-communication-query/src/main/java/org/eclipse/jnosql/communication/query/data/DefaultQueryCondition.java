@@ -11,6 +11,7 @@
  */
 package org.eclipse.jnosql.communication.query.data;
 
+import org.eclipse.jnosql.communication.query.format.QueryConditionFormatter;
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.query.QueryCondition;
 import org.eclipse.jnosql.communication.query.QueryPath;
@@ -45,6 +46,6 @@ public record DefaultQueryCondition(QueryValue<?> leftOperand, Condition conditi
 
     @Override
     public String toString() {
-        return leftOperand + " " + condition + " " + rightOperand;
+        return QueryConditionFormatter.format(this);
     }
 }

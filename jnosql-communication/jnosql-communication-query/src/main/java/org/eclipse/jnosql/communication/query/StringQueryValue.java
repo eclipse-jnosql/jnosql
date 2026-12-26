@@ -11,6 +11,8 @@
  */
 package org.eclipse.jnosql.communication.query;
 
+import org.eclipse.jnosql.communication.format.LiteralFormatter;
+
 import java.util.Objects;
 
 /**
@@ -57,7 +59,7 @@ public final class StringQueryValue implements QueryValue<String> {
 
     @Override
     public String toString() {
-        return "'" + value + "'";
+        return LiteralFormatter.format(value);
     }
 
     @Override
