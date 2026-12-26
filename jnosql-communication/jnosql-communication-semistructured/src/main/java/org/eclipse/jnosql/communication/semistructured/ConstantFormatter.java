@@ -18,6 +18,7 @@ import org.eclipse.jnosql.communication.format.ReadableValue;
 import org.eclipse.jnosql.communication.function.EvaluableFunction;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Builds the readable form of a {@link CriteriaOperand.Constant}. Parameters are shown by name, and lazy values
@@ -40,6 +41,21 @@ final class ConstantFormatter {
             case EvaluableFunction function -> function.toString();
             default -> plain(value) ? literal(value.get()) : OPAQUE_VALUE;
         };
+    }
+
+    static boolean isNull(Value value) {
+        return plain(value) && value.get() == null;
+    }
+
+    static List<String> pair(Value value) {
+        if (plain(value) && value.get() instanceof Collection<?> items && items.size() == 2) {
+            return items.stream().map(ConstantFormatter::item).toList();
+        }
+        return List.of();
+    }
+
+    static Object materialized(Value value) {
+        return plain(value) ? value.get() : null;
     }
 
     // an unknown implementation may compute its result on every read, so it is never read
