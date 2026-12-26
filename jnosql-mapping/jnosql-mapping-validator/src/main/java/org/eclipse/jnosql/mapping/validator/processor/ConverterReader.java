@@ -78,8 +78,7 @@ final class ConverterReader {
         if (!isDetermined(attributeType) || !isDetermined(converterEntityType)) {
             return Compatibility.UNKNOWN;
         }
-        boolean assignable = types.isAssignable(attributeType, converterEntityType)
-                || types.isAssignable(converterEntityType, attributeType);
+        boolean assignable = types.isAssignable(attributeType, converterEntityType);
         return assignable ? Compatibility.COMPATIBLE : Compatibility.INCOMPATIBLE;
     }
 
