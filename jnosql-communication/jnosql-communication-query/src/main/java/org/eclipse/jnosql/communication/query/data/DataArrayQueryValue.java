@@ -21,4 +21,9 @@ record DataArrayQueryValue(List<QueryValue<?>> values)implements ArrayQueryValue
     public QueryValue<?>[] get() {
         return values.toArray(new QueryValue[0]);
     }
+
+    @Override
+    public String toString() {
+        return QueryValueFormatter.format(this);
+    }
 }
