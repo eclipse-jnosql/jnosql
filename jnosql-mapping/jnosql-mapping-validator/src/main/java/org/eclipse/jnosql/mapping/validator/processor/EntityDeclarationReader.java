@@ -134,7 +134,7 @@ final class EntityDeclarationReader {
         String name = has(field, ID) ? or(idName, property) : or(columnName, property);
         ConverterReference converter = annotations.type(field, CONVERT)
                 .filter(mirror -> mirror.getKind() == TypeKind.DECLARED)
-                .map(mirror -> converters.reference(field.asType(), mirror)).orElse(null);
+                .map(mirror -> converters.reference(memberType(owner, field), mirror)).orElse(null);
         return new AttributeDeclaration(property, name, descriptors.describe(memberType(owner, field)), has(field, ID),
                 idName, columnName, converter, embedding(field).map(this::embedding).orElse(null));
     }
@@ -148,6 +148,16 @@ final class EntityDeclarationReader {
                 .filter(field -> has(field, ID) || has(field, COLUMN))
                 .flatMap(field -> embedding(field).stream())
                 .toList();
+    }
+
+    /**
+     * Indicates whether a mapped field has a type the compiler cannot resolve yet, such as one generated later.
+     */
+    boolean hasUnresolvedFieldTypes(TypeElement type) {
+        return hierarchy(type).stream().flatMap(parent -> ElementFilter.fieldsIn(parent.getEnclosedElements()).stream())
+                .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
+                .filter(field -> has(field, ID) || has(field, COLUMN))
+                .anyMatch(field -> field.asType().getKind() == TypeKind.ERROR);
     }
 
     private Embedding embedding(TypeElement embeddable) {
