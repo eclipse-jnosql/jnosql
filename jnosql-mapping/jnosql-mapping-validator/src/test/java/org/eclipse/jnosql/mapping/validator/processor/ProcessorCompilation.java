@@ -24,9 +24,14 @@ import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Compiles in-memory sources with the validation processor, and optionally other processors, without writing or
@@ -66,7 +71,9 @@ final class ProcessorCompilation {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         String classpath = new File(Entity.class.getProtectionDomain().getCodeSource().getLocation().toURI())
                 .getPath();
-        List<String> options = new ArrayList<>(List.of("-proc:only", "-classpath", classpath));
+        Path generated = Files.createTempDirectory("jnosql-validator");
+        List<String> options = new ArrayList<>(List.of("-proc:only", "-classpath", classpath, "-s",
+                generated.toString()));
         if (mode != null) {
             options.add("-Ajnosql.mapping.validation.mode=" + mode);
         }
@@ -77,8 +84,15 @@ final class ProcessorCompilation {
         processors.add(new PersistenceValidationProcessor());
         task.setProcessors(processors);
         boolean success = task.call();
+        deleteRecursively(generated);
         return new Outcome(success, messages(diagnostics, Diagnostic.Kind.ERROR),
                 messages(diagnostics, Diagnostic.Kind.WARNING));
+    }
+
+    private static void deleteRecursively(Path directory) throws IOException {
+        try (Stream<Path> files = Files.walk(directory)) {
+            files.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+        }
     }
 
     private static List<String> messages(DiagnosticCollector<JavaFileObject> diagnostics, Diagnostic.Kind kind) {
