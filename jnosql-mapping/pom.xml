@@ -33,6 +33,7 @@
 
     <modules>
         <module>jnosql-mapping-api-core</module>
+        <module>jnosql-mapping-validator</module>
         <module>jnosql-mapping-reflection</module>
         <module>jnosql-mapping-core</module>
         <module>jnosql-mapping-semistructured</module>
