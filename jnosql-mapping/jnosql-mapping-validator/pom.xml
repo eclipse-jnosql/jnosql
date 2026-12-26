@@ -29,12 +29,4 @@
     <description>Shared persistence validation infrastructure for the Eclipse JNoSQL mapping layer</description>
     <packaging>jar</packaging>
 
-    <dependencies>
-        <dependency>
-            <groupId>org.eclipse.jnosql.mapping</groupId>
-            <artifactId>jnosql-mapping-api-core</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-    </dependencies>
-
 </project>
