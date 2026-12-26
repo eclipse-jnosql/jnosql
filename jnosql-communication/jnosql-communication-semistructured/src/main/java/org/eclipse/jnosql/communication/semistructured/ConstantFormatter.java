@@ -12,10 +12,12 @@ package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.ParamValue;
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.FunctionFormatter;
 import org.eclipse.jnosql.communication.format.LiteralFormatter;
 import org.eclipse.jnosql.communication.format.ParameterFormatter;
 import org.eclipse.jnosql.communication.format.ReadableValue;
 import org.eclipse.jnosql.communication.function.EvaluableFunction;
+import org.eclipse.jnosql.communication.function.Function;
 
 import java.util.Collection;
 import java.util.List;
@@ -38,7 +40,7 @@ final class ConstantFormatter {
         return switch (value) {
             case ParamValue parameter -> ParameterFormatter.of(parameter.getName());
             case ReadableValue readable -> readable.readable();
-            case EvaluableFunction function -> function.toString();
+            case EvaluableFunction function -> FunctionFormatter.format(function);
             default -> plain(value) ? literal(value.get()) : OPAQUE_VALUE;
         };
     }
@@ -64,6 +66,9 @@ final class ConstantFormatter {
     }
 
     private static String literal(Object object) {
+        if (object instanceof Function function) {
+            return FunctionFormatter.format(function);
+        }
         if (object instanceof Collection<?> items) {
             return LiteralFormatter.group(items.stream().map(ConstantFormatter::item).toList());
         }
