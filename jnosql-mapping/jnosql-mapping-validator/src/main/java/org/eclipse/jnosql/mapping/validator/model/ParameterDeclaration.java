@@ -17,22 +17,26 @@ package org.eclipse.jnosql.mapping.validator.model;
 import java.util.Objects;
 
 /**
- * A mapped parameter of the persistence constructor. Internal implementation; not part of the supported API.
+ * A parameter of a constructor. Internal implementation; not part of the supported API.
  *
+ * @param javaName  the parameter name in the source
  * @param name      the mapped name: the annotation value, or the parameter name for records; blank when the
  *                  parameter does not state which property it binds
  * @param type      the declared type
  * @param id        whether the parameter is annotated as an identifier
+ * @param mapped    whether the parameter is annotated as an identifier or a column
  * @param converted whether the parameter declares a converter
  */
-public record ParameterDeclaration(String name, TypeDescriptor type, boolean id, boolean converted) {
+public record ParameterDeclaration(String javaName, String name, TypeDescriptor type, boolean id, boolean mapped,
+                                   boolean converted) {
 
     /**
      * Creates the parameter.
      *
-     * @throws NullPointerException when {@code name} or {@code type} is {@code null}
+     * @throws NullPointerException when {@code javaName}, {@code name} or {@code type} is {@code null}
      */
     public ParameterDeclaration {
+        Objects.requireNonNull(javaName, "javaName is required");
         Objects.requireNonNull(name, "name is required");
         Objects.requireNonNull(type, "type is required");
     }
