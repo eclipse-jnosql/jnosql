@@ -44,6 +44,6 @@ record LogicalQueryCondition(Condition condition, ConditionQueryValue rightOpera
 
     @Override
     public String toString() {
-        return condition + " " + rightOperand;
+        return QueryConditionFormatter.format(this);
     }
 }
