@@ -15,13 +15,13 @@
 package org.eclipse.jnosql.mapping.validator.processor;
 
 import org.eclipse.jnosql.mapping.validator.model.AttributeDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.ConstructorDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.ConverterReference;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ParameterDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.StaticMember;
 import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
 
-import javax.lang.model.element.AnnotationMirror;
-import javax.lang.model.element.AnnotationValue;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -37,37 +37,45 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.COLUMN;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.CONVERT;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.EMBEDDABLE;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.ENTITY;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.ID;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.INHERITANCE;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.MAPPED_SUPERCLASS;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.has;
+
 /**
- * Adapts a compiler {@link TypeElement} to the {@link EntityDeclaration} read by the rules. The Jakarta NoSQL
- * annotations are matched by qualified name, so the processor does not need them on its own classpath.
- * Attribute discovery follows the mapping contract: only fields annotated with {@code @Id} or {@code @Column}
- * are mapped, and the fields of superclasses annotated with {@code @MappedSuperclass} or {@code @Inheritance}
- * are inherited.
+ * Adapts a {@link TypeElement} to the {@link EntityDeclaration} the rules validate, using only the standard
+ * compiler model. It only extracts facts: constructor selection, binding and compatibility decisions belong to the
+ * rules, apart from the type information that only the compiler can resolve.
  */
 final class EntityDeclarationReader {
 
-    private static final String ENTITY = "jakarta.nosql.Entity";
-    private static final String MAPPED_SUPERCLASS = "jakarta.nosql.MappedSuperclass";
-    private static final String EMBEDDABLE = "jakarta.nosql.Embeddable";
-    private static final String INHERITANCE = "jakarta.nosql.Inheritance";
-    private static final String ID = "jakarta.nosql.Id";
-    private static final String COLUMN = "jakarta.nosql.Column";
-    private static final String CONVERT = "jakarta.nosql.Convert";
-
     private final Types types;
+    private final Annotations annotations;
+    private final TypeDescriptors descriptors;
+    private final ConverterReader converters;
 
-    EntityDeclarationReader(Types types) {
+    EntityDeclarationReader(Types types, Annotations annotations, TypeDescriptors descriptors,
+                            ConverterReader converters) {
         this.types = types;
+        this.annotations = annotations;
+        this.descriptors = descriptors;
+        this.converters = converters;
     }
 
     EntityDeclaration read(TypeElement type) {
         ElementKind kind = type.getKind();
         boolean unsupported = kind == ElementKind.INTERFACE || kind == ElementKind.ANNOTATION_TYPE
                 || kind == ElementKind.ENUM;
+        List<TypeElement> hierarchy = hierarchy(type);
+        boolean record = kind == ElementKind.RECORD;
         return new EntityDeclaration(type.getQualifiedName().toString(), type.getSimpleName().toString(),
                 describe(kind), has(type, ENTITY), has(type, MAPPED_SUPERCLASS), has(type, EMBEDDABLE),
-                type.getModifiers().contains(Modifier.ABSTRACT), unsupported, attributes(type),
-                constructorParameters(type));
+                type.getModifiers().contains(Modifier.ABSTRACT), unsupported, ConverterReader.isInner(type), record,
+                attributes(hierarchy), staticMembers(hierarchy), constructors(type, record));
     }
 
     private static String describe(ElementKind kind) {
@@ -80,19 +88,15 @@ final class EntityDeclarationReader {
         };
     }
 
-    private List<AttributeDeclaration> attributes(TypeElement type) {
-        List<AttributeDeclaration> attributes = new ArrayList<>();
-        Optional<TypeElement> current = Optional.of(type);
+    private List<TypeElement> hierarchy(TypeElement type) {
+        List<TypeElement> hierarchy = new ArrayList<>();
         Set<String> visited = new LinkedHashSet<>();
+        Optional<TypeElement> current = Optional.of(type);
         while (current.isPresent() && visited.add(current.get().getQualifiedName().toString())) {
-            ElementFilter.fieldsIn(current.get().getEnclosedElements()).stream()
-                    .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
-                    .filter(field -> has(field, ID) || has(field, COLUMN))
-                    .map(this::attribute)
-                    .forEach(attributes::add);
+            hierarchy.add(current.get());
             current = mappedSuperclass(current.get());
         }
-        return attributes;
+        return hierarchy;
     }
 
     private Optional<TypeElement> mappedSuperclass(TypeElement type) {
@@ -104,76 +108,56 @@ final class EntityDeclarationReader {
                 .filter(parent -> has(parent, MAPPED_SUPERCLASS) || has(parent, INHERITANCE));
     }
 
+    private List<AttributeDeclaration> attributes(List<TypeElement> hierarchy) {
+        return hierarchy.stream().flatMap(type -> ElementFilter.fieldsIn(type.getEnclosedElements()).stream())
+                .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
+                .filter(field -> has(field, ID) || has(field, COLUMN))
+                .map(this::attribute)
+                .toList();
+    }
+
+    private List<StaticMember> staticMembers(List<TypeElement> hierarchy) {
+        return hierarchy.stream().flatMap(type -> ElementFilter.fieldsIn(type.getEnclosedElements()).stream())
+                .filter(field -> field.getModifiers().contains(Modifier.STATIC))
+                .filter(field -> has(field, ID) || has(field, COLUMN) || has(field, CONVERT))
+                .map(field -> new StaticMember(field.getSimpleName().toString(), has(field, ID) || has(field, COLUMN),
+                        has(field, CONVERT)))
+                .toList();
+    }
+
     private AttributeDeclaration attribute(VariableElement field) {
         String property = field.getSimpleName().toString();
-        String name = value(field, ID).or(() -> value(field, COLUMN)).filter(text -> !text.isBlank())
-                .orElse(property);
-        return new AttributeDeclaration(property, name, describe(field.asType()), has(field, ID),
-                has(field, CONVERT));
+        String idName = annotations.text(field, ID);
+        String columnName = annotations.text(field, COLUMN);
+        String name = has(field, ID) ? or(idName, property) : or(columnName, property);
+        ConverterReference converter = annotations.type(field, CONVERT)
+                .filter(mirror -> mirror.getKind() == TypeKind.DECLARED)
+                .map(mirror -> converters.reference(field.asType(), mirror)).orElse(null);
+        return new AttributeDeclaration(property, name, descriptors.describe(field.asType()), has(field, ID),
+                idName, columnName, converter);
     }
 
-    private List<ParameterDeclaration> constructorParameters(TypeElement type) {
-        List<ExecutableElement> candidates = ElementFilter.constructorsIn(type.getEnclosedElements()).stream()
-                .filter(constructor -> constructor.getParameters().stream().anyMatch(this::isMapped))
+    private static String or(String value, String fallback) {
+        return value.isBlank() ? fallback : value;
+    }
+
+    private List<ConstructorDeclaration> constructors(TypeElement type, boolean record) {
+        return ElementFilter.constructorsIn(type.getEnclosedElements()).stream()
+                .map(constructor -> new ConstructorDeclaration(Signatures.of(constructor),
+                        parameters(constructor, record)))
                 .toList();
-        if (candidates.size() != 1) {
-            return List.of();
-        }
-        boolean record = type.getKind() == ElementKind.RECORD;
-        return candidates.getFirst().getParameters().stream().filter(this::isMapped)
-                .map(parameter -> parameter(parameter, record)).toList();
     }
 
-    private boolean isMapped(VariableElement parameter) {
-        return has(parameter, ID) || has(parameter, COLUMN);
+    private List<ParameterDeclaration> parameters(ExecutableElement constructor, boolean record) {
+        return constructor.getParameters().stream().map(parameter -> parameter(parameter, record)).toList();
     }
 
     private ParameterDeclaration parameter(VariableElement parameter, boolean record) {
-        String fallback = record ? parameter.getSimpleName().toString() : "";
-        String name = value(parameter, ID).or(() -> value(parameter, COLUMN)).filter(text -> !text.isBlank())
-                .orElse(fallback);
-        return new ParameterDeclaration(name, describe(parameter.asType()), has(parameter, ID),
-                has(parameter, CONVERT));
-    }
-
-    private TypeDescriptor describe(TypeMirror mirror) {
-        TypeMirror boxed = mirror.getKind().isPrimitive() ? types.boxedClass(
-                (javax.lang.model.type.PrimitiveType) mirror).asType() : mirror;
-        TypeMirror erased = types.erasure(boxed);
-        Set<String> supertypes = new LinkedHashSet<>();
-        collect(erased, supertypes);
-        return new TypeDescriptor(nameOf(erased), supertypes);
-    }
-
-    private void collect(TypeMirror mirror, Set<String> names) {
-        if (names.add(nameOf(mirror))) {
-            types.directSupertypes(mirror).forEach(parent -> collect(types.erasure(parent), names));
-        }
-    }
-
-    private String nameOf(TypeMirror mirror) {
-        Element element = types.asElement(mirror);
-        return element instanceof TypeElement type ? type.getQualifiedName().toString() : mirror.toString();
-    }
-
-    private static boolean has(Element element, String annotation) {
-        return mirror(element, annotation).isPresent();
-    }
-
-    private static Optional<AnnotationMirror> mirror(Element element, String annotation) {
-        return element.getAnnotationMirrors().stream()
-                .map(AnnotationMirror.class::cast)
-                .filter(candidate -> ((TypeElement) candidate.getAnnotationType().asElement())
-                        .getQualifiedName().contentEquals(annotation))
-                .findFirst();
-    }
-
-    private static Optional<String> value(Element element, String annotation) {
-        return mirror(element, annotation).flatMap(found -> found.getElementValues().entrySet().stream()
-                .filter(entry -> entry.getKey().getSimpleName().contentEquals("value"))
-                .map(entry -> entry.getValue())
-                .map(AnnotationValue::getValue)
-                .map(Object::toString)
-                .findFirst());
+        boolean mapped = has(parameter, ID) || has(parameter, COLUMN);
+        String javaName = parameter.getSimpleName().toString();
+        String stated = has(parameter, ID) ? annotations.text(parameter, ID) : annotations.text(parameter, COLUMN);
+        String name = mapped ? or(stated, record ? javaName : "") : "";
+        TypeDescriptor type = descriptors.describe(parameter.asType());
+        return new ParameterDeclaration(javaName, name, type, has(parameter, ID), mapped, has(parameter, CONVERT));
     }
 }
