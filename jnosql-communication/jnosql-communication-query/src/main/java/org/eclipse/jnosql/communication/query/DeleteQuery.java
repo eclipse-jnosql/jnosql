@@ -11,6 +11,8 @@
  */
 package org.eclipse.jnosql.communication.query;
 
+import org.eclipse.jnosql.communication.query.format.DeleteQueryFormatter;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -81,11 +83,7 @@ public class DeleteQuery implements Query {
 
     @Override
     public String toString() {
-        return "DeleteQuery{" +
-                "entity='" + entity + '\'' +
-                ", fields=" + fields +
-                ", where=" + where +
-                '}';
+        return DeleteQueryFormatter.format(this);
     }
 
     /**
