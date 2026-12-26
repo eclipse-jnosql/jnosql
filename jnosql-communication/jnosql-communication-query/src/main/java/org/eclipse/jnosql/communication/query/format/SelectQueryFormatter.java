@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 /**
  * Builds the readable form of a {@link SelectQuery}, whatever its origin. Capabilities beyond JCQL, such as
- * pagination and case-insensitive sorting, are shown in square brackets as diagnostics, not as grammar.
+ * pagination and case-insensitive sorting, are shown as diagnostics, not as grammar.
  */
 public final class SelectQueryFormatter {
 
@@ -61,11 +61,11 @@ public final class SelectQueryFormatter {
 
     private static Optional<String> pagination(SelectQuery query) {
         var text = new StringJoiner(" ");
-        if (query.skip() > 0) {
-            text.add("[SKIP " + query.skip() + "]");
-        }
         if (query.limit() > 0) {
-            text.add("[LIMIT " + query.limit() + "]");
+            text.add("LIMIT " + query.limit());
+        }
+        if (query.skip() > 0) {
+            text.add("OFFSET " + query.skip());
         }
         return text.length() == 0 ? Optional.empty() : Optional.of(text.toString());
     }
