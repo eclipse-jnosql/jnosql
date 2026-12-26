@@ -11,6 +11,8 @@
  */
 package org.eclipse.jnosql.communication.query;
 
+import org.eclipse.jnosql.communication.format.LiteralFormatter;
+
 /**
  * A query value that represents a null value.
  */
@@ -21,6 +23,11 @@ public enum NullQueryValue implements QueryValue<NullQueryValue> {
     @Override
     public NullQueryValue get() {
         return INSTANCE;
+    }
+
+    @Override
+    public String toString() {
+        return LiteralFormatter.format(null);
     }
 
     @Override
