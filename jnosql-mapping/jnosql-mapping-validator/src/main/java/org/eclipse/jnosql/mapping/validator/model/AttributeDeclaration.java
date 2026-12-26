@@ -24,10 +24,12 @@ import java.util.Objects;
  * @param name      the mapped name: the annotation value when present, otherwise the property
  * @param type      the declared type
  * @param id        whether the field is annotated as an identifier
- * @param converted whether the field declares a converter
+ * @param idName    the explicit value of the identifier annotation, blank when absent
+ * @param columnName the explicit value of the column annotation, blank when absent
+ * @param converter the explicit converter, or {@code null} when the field declares none
  */
-public record AttributeDeclaration(String property, String name, TypeDescriptor type, boolean id,
-                                   boolean converted) {
+public record AttributeDeclaration(String property, String name, TypeDescriptor type, boolean id, String idName,
+                                   String columnName, ConverterReference converter) {
 
     /**
      * Creates the attribute.
@@ -38,5 +40,16 @@ public record AttributeDeclaration(String property, String name, TypeDescriptor 
         Objects.requireNonNull(property, "property is required");
         Objects.requireNonNull(name, "name is required");
         Objects.requireNonNull(type, "type is required");
+        Objects.requireNonNull(idName, "idName is required");
+        Objects.requireNonNull(columnName, "columnName is required");
+    }
+
+    /**
+     * Indicates whether the field declares an explicit converter.
+     *
+     * @return {@code true} when a converter is declared
+     */
+    public boolean converted() {
+        return converter != null;
     }
 }
