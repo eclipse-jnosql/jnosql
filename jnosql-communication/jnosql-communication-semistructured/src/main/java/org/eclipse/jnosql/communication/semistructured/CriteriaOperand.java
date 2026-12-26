@@ -12,6 +12,7 @@
 package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.FunctionFormatter;
 import org.eclipse.jnosql.communication.function.NativeFunction;
 
 import java.util.Objects;
@@ -82,7 +83,7 @@ public sealed interface CriteriaOperand {
 
         @Override
         public String toString() {
-            return function.toString();
+            return FunctionFormatter.format(function);
         }
     }
 }
