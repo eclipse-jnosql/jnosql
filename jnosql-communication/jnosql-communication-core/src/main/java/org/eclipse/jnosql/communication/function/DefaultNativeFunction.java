@@ -18,4 +18,9 @@ record DefaultNativeFunction(String name, List<FunctionArgument> arguments) impl
     DefaultNativeFunction {
         arguments = List.copyOf(arguments);
     }
+
+    @Override
+    public String toString() {
+        return FunctionFormatter.format(this);
+    }
 }
