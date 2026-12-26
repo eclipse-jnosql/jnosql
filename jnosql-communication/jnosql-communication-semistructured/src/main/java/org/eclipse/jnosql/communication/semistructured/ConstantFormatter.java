@@ -20,7 +20,10 @@ import org.eclipse.jnosql.communication.function.EvaluableFunction;
 import org.eclipse.jnosql.communication.function.Function;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Builds the readable form of a {@link CriteriaOperand.Constant}. Parameters are shown by name, and lazy values
@@ -30,6 +33,7 @@ import java.util.List;
 final class ConstantFormatter {
 
     private static final String OPAQUE_VALUE = "<value>";
+    private static final String CYCLE = "<cycle>";
     private static final Class<?> PLAIN = Value.of("").getClass();
     private static final Class<?> NULL = Value.ofNull().getClass();
 
@@ -37,11 +41,15 @@ final class ConstantFormatter {
     }
 
     static String format(Value value) {
+        return format(value, newPath());
+    }
+
+    private static String format(Value value, Set<Object> path) {
         return switch (value) {
             case ParamValue parameter -> ParameterFormatter.of(parameter.getName());
             case ReadableValue readable -> readable.readable();
             case EvaluableFunction function -> FunctionFormatter.format(function);
-            default -> plain(value) ? literal(value.get()) : OPAQUE_VALUE;
+            default -> plain(value) ? literal(value.get(), path) : OPAQUE_VALUE;
         };
     }
 
@@ -51,7 +59,9 @@ final class ConstantFormatter {
 
     static List<String> pair(Value value) {
         if (plain(value) && value.get() instanceof Collection<?> items && items.size() == 2) {
-            return items.stream().map(ConstantFormatter::item).toList();
+            var path = newPath();
+            path.add(items);
+            return items.stream().map(item -> item(item, path)).toList();
         }
         return List.of();
     }
@@ -65,17 +75,28 @@ final class ConstantFormatter {
         return value.getClass() == PLAIN || value.getClass() == NULL;
     }
 
-    private static String literal(Object object) {
+    private static String literal(Object object, Set<Object> path) {
         if (object instanceof Function function) {
             return FunctionFormatter.format(function);
         }
         if (object instanceof Collection<?> items) {
-            return LiteralFormatter.group(items.stream().map(ConstantFormatter::item).toList());
+            if (!path.add(items)) {
+                return CYCLE;
+            }
+            try {
+                return LiteralFormatter.group(items.stream().map(item -> item(item, path)).toList());
+            } finally {
+                path.remove(items);
+            }
         }
         return LiteralFormatter.format(object);
     }
 
-    private static String item(Object item) {
-        return item instanceof Value value ? format(value) : literal(item);
+    private static String item(Object item, Set<Object> path) {
+        return item instanceof Value value ? format(value, path) : literal(item, path);
+    }
+
+    private static Set<Object> newPath() {
+        return Collections.newSetFromMap(new IdentityHashMap<>());
     }
 }
