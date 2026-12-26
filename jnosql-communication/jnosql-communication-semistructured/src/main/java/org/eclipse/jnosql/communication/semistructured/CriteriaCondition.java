@@ -221,13 +221,7 @@ public final class CriteriaCondition {
 
     @Override
     public String toString() {
-        if (isNative()) {
-            return "CriteriaCondition{left=" + left + ", condition=" + condition + ", right=" + right + '}';
-        }
-        return "CriteriaCondition{" +
-                "element=" + element +
-                ", condition=" + condition +
-                '}';
+        return CriteriaConditionFormatter.format(this);
     }
 
     /**
