@@ -14,6 +14,8 @@ package org.eclipse.jnosql.communication.query;
 
 import org.eclipse.jnosql.communication.Condition;
 
+import org.eclipse.jnosql.communication.query.format.ClauseFormatter;
+
 import java.util.Objects;
 
 
@@ -58,7 +60,7 @@ public final class Where {
 
     @Override
     public String toString() {
-        return "where " + condition;
+        return ClauseFormatter.where(this);
     }
 
     /**
