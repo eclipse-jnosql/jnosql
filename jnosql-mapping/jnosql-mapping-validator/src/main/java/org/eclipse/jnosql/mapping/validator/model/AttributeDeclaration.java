@@ -27,9 +27,10 @@ import java.util.Objects;
  * @param idName    the explicit value of the identifier annotation, blank when absent
  * @param columnName the explicit value of the column annotation, blank when absent
  * @param converter the explicit converter, or {@code null} when the field declares none
+ * @param embedding the embedded mapping, or {@code null} when the field is not an embedded attribute
  */
 public record AttributeDeclaration(String property, String name, TypeDescriptor type, boolean id, String idName,
-                                   String columnName, ConverterReference converter) {
+                                   String columnName, ConverterReference converter, Embedding embedding) {
 
     /**
      * Creates the attribute.
@@ -42,6 +43,25 @@ public record AttributeDeclaration(String property, String name, TypeDescriptor 
         Objects.requireNonNull(type, "type is required");
         Objects.requireNonNull(idName, "idName is required");
         Objects.requireNonNull(columnName, "columnName is required");
+    }
+
+    /**
+     * Creates an attribute that is not embedded.
+     *
+     * @throws NullPointerException when {@code property}, {@code name} or {@code type} is {@code null}
+     */
+    public AttributeDeclaration(String property, String name, TypeDescriptor type, boolean id, String idName,
+                                String columnName, ConverterReference converter) {
+        this(property, name, type, id, idName, columnName, converter, null);
+    }
+
+    /**
+     * Indicates whether the field is an embedded attribute, whose own name is not a persistent name when it is flat.
+     *
+     * @return {@code true} when the type is an embeddable and no converter takes precedence
+     */
+    public boolean embedded() {
+        return embedding != null;
     }
 
     /**
