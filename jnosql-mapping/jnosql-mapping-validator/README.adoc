@@ -1,0 +1,14 @@
+= JNoSQL Mapping Validator
+
+A build-time Java annotation processor that validates Jakarta NoSQL persistence declarations: entities, identifiers,
+constructors, persistent attributes, converters, inheritance and embeddables.
+
+* Coordinates: `org.eclipse.jnosql.mapping:jnosql-mapping-validator`
+* Java 21 or higher
+* It inspects compiler metadata only. It does not depend on the reflection mapping, JNoSQL Lite, CDI, database drivers
+  or Jakarta Validation, and it adds no runtime validation.
+* Activation is explicit: put the artifact on the compiler processor path (`annotationProcessorPaths` in Maven) and
+  select the mode with `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` (`ERROR` by default).
+
+The configuration, the rule reference, examples, limitations and migration advice are in the
+link:../../PERSISTENCE-VALIDATION.adoc[persistence validation guide].
