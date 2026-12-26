@@ -92,4 +92,66 @@ class LiteralFormatterTest {
         };
         assertThat(LiteralFormatter.format(unknown)).startsWith("<").endsWith(">");
     }
+
+    @Test
+    @DisplayName("should not call toString on application-defined text, numbers or temporals")
+    void shouldNotCallToStringOnCustomLiterals() {
+        var text = new CharSequence() {
+            public int length() {
+                return 0;
+            }
+
+            public char charAt(int index) {
+                return 'x';
+            }
+
+            public CharSequence subSequence(int start, int end) {
+                return this;
+            }
+
+            @Override
+            public String toString() {
+                throw new IllegalStateException("must not be called");
+            }
+        };
+        var number = new Number() {
+            public int intValue() {
+                return 0;
+            }
+
+            public long longValue() {
+                return 0;
+            }
+
+            public float floatValue() {
+                return 0;
+            }
+
+            public double doubleValue() {
+                return 0;
+            }
+
+            @Override
+            public String toString() {
+                throw new IllegalStateException("must not be called");
+            }
+        };
+        assertThat(LiteralFormatter.format(text)).startsWith("<");
+        assertThat(LiteralFormatter.format(number)).startsWith("<");
+    }
+
+    @Test
+    @DisplayName("should show a self-referencing container as a cycle and keep repeated values")
+    void shouldHandleCycles() {
+        var list = new java.util.ArrayList<Object>();
+        list.add(1);
+        list.add(list);
+        var array = new Object[2];
+        array[0] = array;
+        array[1] = 2;
+        var shared = List.of(1);
+        assertThat(LiteralFormatter.format(list)).isEqualTo("(1, <cycle>)");
+        assertThat(LiteralFormatter.format(array)).isEqualTo("(<cycle>, 2)");
+        assertThat(LiteralFormatter.format(List.of(shared, shared))).isEqualTo("((1), (1))");
+    }
 }
