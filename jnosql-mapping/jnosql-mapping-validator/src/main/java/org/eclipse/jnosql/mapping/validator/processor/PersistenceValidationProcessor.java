@@ -23,9 +23,12 @@ import org.eclipse.jnosql.mapping.validator.engine.ValidationEngine;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
 import org.eclipse.jnosql.mapping.validator.entity.EntityValidationRules;
 import org.eclipse.jnosql.mapping.validator.identifier.IdentifierValidationRules;
+import org.eclipse.jnosql.mapping.validator.inheritance.InheritanceValidationRules;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.InheritanceCatalog;
+import org.eclipse.jnosql.mapping.validator.model.InheritanceNode;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -55,19 +58,24 @@ import java.util.TreeSet;
  * Internal implementation; not part of the supported API.
  */
 @SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass", "jakarta.nosql.Convert",
-        "jakarta.nosql.Converter"})
+        "jakarta.nosql.Converter", "jakarta.nosql.Inheritance"})
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
 
     private ValidationEngine<EntityDeclaration> entityEngine;
     private ValidationEngine<ConverterDeclaration> converterEngine;
     private ValidationEngine<ConverterCatalog> catalogEngine;
+    private ValidationEngine<InheritanceCatalog> inheritanceEngine;
+    private InheritanceNodeReader nodeReader;
     private DiagnosticReporter reporter;
     private EntityDeclarationReader entityReader;
     private ConverterReader converterReader;
     private Annotations annotations;
     private final Map<String, ConverterDeclaration> autoApplied = new TreeMap<>();
     private final Map<String, TypeElement> converterElements = new TreeMap<>();
+    private final Map<String, InheritanceNode> nodes = new TreeMap<>();
+    private final Map<String, EntityDeclaration> declarations = new TreeMap<>();
+    private final Map<String, TypeElement> typeElements = new TreeMap<>();
 
     @Override
     public synchronized void init(ProcessingEnvironment environment) {
@@ -78,9 +86,11 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 this.entityEngine = ValidationEngine.of(mode, entityRules());
                 this.converterEngine = ValidationEngine.of(mode, ConverterValidationRules.declarationRules());
                 this.catalogEngine = ValidationEngine.of(mode, ConverterValidationRules.catalogRules());
+                this.inheritanceEngine = ValidationEngine.of(mode, InheritanceValidationRules.rules());
                 this.reporter = new DiagnosticReporter(environment.getMessager(), mode);
                 this.annotations = new Annotations(environment.getElementUtils());
                 TypeDescriptors descriptors = new TypeDescriptors(environment.getTypeUtils());
+                this.nodeReader = new InheritanceNodeReader(environment.getTypeUtils(), annotations);
                 this.converterReader = new ConverterReader(environment.getTypeUtils(), annotations, descriptors);
                 this.entityReader = new EntityDeclarationReader(environment.getTypeUtils(), annotations,
                         descriptors, converterReader);
@@ -109,16 +119,18 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 collect(name, element, entities, converters);
             }
         }
-        entities.forEach(type -> reporter.report(type, entityEngine.validate(entityReader.read(type)).violations()));
+        entities.forEach(this::validateEntity);
         converters.forEach((name, type) -> validateConverter(type));
         validateCatalog();
+        validateHierarchies();
         return false;
     }
 
     private void collect(String annotation, Element element, Set<TypeElement> entities,
                          Map<String, TypeElement> converters) {
         if (element instanceof TypeElement type && (Annotations.ENTITY.equals(annotation)
-                || Annotations.MAPPED_SUPERCLASS.equals(annotation))) {
+                || Annotations.MAPPED_SUPERCLASS.equals(annotation)
+                || Annotations.INHERITANCE.equals(annotation))) {
             entities.add(type);
         } else if (element instanceof TypeElement type && Annotations.CONVERTER.equals(annotation)) {
             converters.put(type.getQualifiedName().toString(), type);
@@ -127,6 +139,27 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                     .map(mirror -> (TypeElement) processingEnv.getTypeUtils().asElement(mirror))
                     .ifPresent(type -> converters.put(type.getQualifiedName().toString(), type));
         }
+    }
+
+    private void validateEntity(TypeElement type) {
+        EntityDeclaration declaration = entityReader.read(type);
+        declarations.put(declaration.qualifiedName(), declaration);
+        register(type);
+        nodeReader.superclass(type).ifPresent(this::register);
+        reporter.report(type, entityEngine.validate(declaration).violations());
+    }
+
+    private void register(TypeElement type) {
+        String name = type.getQualifiedName().toString();
+        typeElements.putIfAbsent(name, type);
+        nodes.computeIfAbsent(name, key -> nodeReader.read(type));
+    }
+
+    private void validateHierarchies() {
+        InheritanceCatalog catalog = new InheritanceCatalog(new ArrayList<>(nodes.values()),
+                new ArrayList<>(declarations.values()));
+        inheritanceEngine.validate(catalog).violations()
+                .forEach(violation -> reporter.report(typeElements.get(violation.subject()), List.of(violation)));
     }
 
     private void validateConverter(TypeElement type) {
