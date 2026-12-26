@@ -13,6 +13,7 @@ package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.TypeSupplier;
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.ReadableValue;
 import org.eclipse.jnosql.communication.query.TemporalQueryValue;
 
 import java.time.LocalDateTime;
@@ -23,7 +24,7 @@ import java.util.Objects;
  * Readers always receive a {@link java.time.LocalDate}, {@link java.time.LocalTime} or
  * {@link java.time.LocalDateTime}, converted exactly like any ordinary value.
  */
-final class TemporalValue implements Value {
+final class TemporalValue implements Value, ReadableValue {
 
     private final TemporalQueryValue expression;
 
@@ -60,8 +61,13 @@ final class TemporalValue implements Value {
     }
 
     @Override
+    public String readable() {
+        return expression.toString();
+    }
+
+    @Override
     public String toString() {
-        return expression.name();
+        return readable();
     }
 
     Object resolve(LocalDateTime instant) {
