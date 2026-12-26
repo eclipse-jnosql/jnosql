@@ -37,7 +37,7 @@ final class ConflictingMappingAnnotationsRule implements ValidationRule<EntityDe
                 .filter(attribute -> attribute.id() && !attribute.idName().isBlank()
                         && !attribute.columnName().isBlank() && !attribute.idName().equals(attribute.columnName()))
                 .map(attribute -> new ValidationViolation(ID, declaration.qualifiedName(), attribute.property(),
-                        "Entity " + declaration.simpleName() + " maps the property " + attribute.property()
+                        (declaration.isEntity() ? "Entity " : "Embeddable ") + declaration.simpleName() + " maps the property " + attribute.property()
                                 + " as the identifier " + attribute.idName() + " and as the column "
                                 + attribute.columnName() + ".",
                         "Keep a single persistent name for the property."))
