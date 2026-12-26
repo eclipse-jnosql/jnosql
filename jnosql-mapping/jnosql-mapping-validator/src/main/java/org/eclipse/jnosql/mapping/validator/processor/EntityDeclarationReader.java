@@ -27,6 +27,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
@@ -112,7 +113,7 @@ final class EntityDeclarationReader {
         return hierarchy.stream().flatMap(type -> ElementFilter.fieldsIn(type.getEnclosedElements()).stream())
                 .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
                 .filter(field -> has(field, ID) || has(field, COLUMN))
-                .map(this::attribute)
+                .map(field -> attribute(field, hierarchy.getFirst()))
                 .toList();
     }
 
@@ -125,7 +126,7 @@ final class EntityDeclarationReader {
                 .toList();
     }
 
-    private AttributeDeclaration attribute(VariableElement field) {
+    private AttributeDeclaration attribute(VariableElement field, TypeElement owner) {
         String property = field.getSimpleName().toString();
         String idName = annotations.text(field, ID);
         String columnName = annotations.text(field, COLUMN);
@@ -133,8 +134,12 @@ final class EntityDeclarationReader {
         ConverterReference converter = annotations.type(field, CONVERT)
                 .filter(mirror -> mirror.getKind() == TypeKind.DECLARED)
                 .map(mirror -> converters.reference(field.asType(), mirror)).orElse(null);
-        return new AttributeDeclaration(property, name, descriptors.describe(field.asType()), has(field, ID),
+        return new AttributeDeclaration(property, name, descriptors.describe(memberType(owner, field)), has(field, ID),
                 idName, columnName, converter);
+    }
+
+    private TypeMirror memberType(TypeElement owner, VariableElement field) {
+        return owner.asType() instanceof DeclaredType declared ? types.asMemberOf(declared, field) : field.asType();
     }
 
     private static String or(String value, String fallback) {
