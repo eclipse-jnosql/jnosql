@@ -23,13 +23,16 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * ATR-001: distinct logical properties of an entity must not resolve to the same effective persistent name.
  * Declarations of one property are counted once, and the effective name already applies the annotation values and
- * the property default. Embedded attributes are not compared here, because their names depend on the embedding strategy and
- * their collisions belong to the embeddable rules, and discriminator collisions belong to the inheritance rules.
+ * the property default. Identifiers that share a name are the multiple logical identifiers of ID-002.
+ * Embedded attributes are not compared here, because their names depend on the embedding strategy and their
+ * collisions belong to the embeddable rules, and discriminator collisions belong to the inheritance rules.
  */
 final class PersistentNameCollisionRule implements ValidationRule<EntityDeclaration> {
 
@@ -46,7 +49,10 @@ final class PersistentNameCollisionRule implements ValidationRule<EntityDeclarat
         Map<String, List<String>> propertiesByName = new TreeMap<>();
         byProperty.values().forEach(attribute -> propertiesByName
                 .computeIfAbsent(attribute.name(), name -> new ArrayList<>()).add(attribute.property()));
+        Set<String> identifiers = byProperty.values().stream().filter(AttributeDeclaration::id)
+                .map(AttributeDeclaration::property).collect(Collectors.toSet());
         return propertiesByName.entrySet().stream().filter(entry -> entry.getValue().size() > 1)
+                .filter(entry -> !identifiers.containsAll(entry.getValue()))
                 .map(entry -> violation(declaration, entry.getKey(), entry.getValue().stream().sorted().toList()))
                 .toList();
     }
@@ -56,7 +62,7 @@ final class PersistentNameCollisionRule implements ValidationRule<EntityDeclarat
         String listed = String.join(", ", properties.subList(0, properties.size() - 1))
                 + " and " + properties.getLast();
         return new ValidationViolation(ID, declaration.qualifiedName(), properties.getFirst(),
-                "Entity " + declaration.simpleName() + " declares multiple persistent properties mapped to "
+                (declaration.isEntity() ? "Entity " : "Embeddable ") + declaration.simpleName() + " declares multiple persistent properties mapped to "
                         + name + ": " + listed + ".",
                 "Assign distinct persistent names.");
     }
