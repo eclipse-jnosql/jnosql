@@ -33,7 +33,7 @@ final class IncompatibleConverterInputRule implements ValidationRule<EntityDecla
 
     @Override
     public List<ValidationViolation> validate(EntityDeclaration declaration) {
-        if (!declaration.isEntity()) {
+        if (!declaration.hasAttributeMapping()) {
             return List.of();
         }
         return declaration.attributes().stream()
