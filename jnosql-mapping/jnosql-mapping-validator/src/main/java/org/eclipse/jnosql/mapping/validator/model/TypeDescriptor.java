@@ -50,6 +50,25 @@ public record TypeDescriptor(String name, Set<String> supertypes) {
     }
 
     /**
+     * Creates a descriptor for a type the compiler could not resolve, so rules defer instead of guessing.
+     *
+     * @param name the name as written in the source
+     * @return the unresolved descriptor
+     */
+    public static TypeDescriptor unresolved(String name) {
+        return new TypeDescriptor(name, Set.of());
+    }
+
+    /**
+     * Indicates whether the type is known, which is the case when it has at least itself as a supertype.
+     *
+     * @return {@code false} for types created by {@link #unresolved(String)}
+     */
+    public boolean isResolved() {
+        return !supertypes.isEmpty();
+    }
+
+    /**
      * Returns the unqualified name, for diagnostics.
      *
      * @return the simple name
@@ -68,12 +87,16 @@ public record TypeDescriptor(String name, Set<String> supertypes) {
     }
 
     /**
-     * Indicates whether either type is assignable to the other.
+     * Indicates whether either type is assignable to the other. An unresolved type is compatible with anything,
+     * because an unknown fact is not a violation.
      *
      * @param other the other type
-     * @return {@code true} when one is the same as, or a subtype of, the other
+     * @return {@code true} when one is the same as, or a subtype of, the other, or when either is unresolved
      */
     public boolean isCompatibleWith(TypeDescriptor other) {
+        if (!isResolved() || !other.isResolved()) {
+            return true;
+        }
         return supertypes.contains(other.name) || other.supertypes.contains(name);
     }
 }
