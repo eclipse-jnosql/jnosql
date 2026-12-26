@@ -21,11 +21,13 @@ import org.eclipse.jnosql.mapping.validator.constructor.ConstructorValidationRul
 import org.eclipse.jnosql.mapping.validator.converter.ConverterValidationRules;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationEngine;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
+import org.eclipse.jnosql.mapping.validator.embeddable.EmbeddableValidationRules;
 import org.eclipse.jnosql.mapping.validator.entity.EntityValidationRules;
 import org.eclipse.jnosql.mapping.validator.identifier.IdentifierValidationRules;
 import org.eclipse.jnosql.mapping.validator.inheritance.InheritanceValidationRules;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.InheritanceCatalog;
 import org.eclipse.jnosql.mapping.validator.model.InheritanceNode;
@@ -58,7 +60,7 @@ import java.util.TreeSet;
  * Internal implementation; not part of the supported API.
  */
 @SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass", "jakarta.nosql.Convert",
-        "jakarta.nosql.Converter", "jakarta.nosql.Inheritance"})
+        "jakarta.nosql.Converter", "jakarta.nosql.Inheritance", "jakarta.nosql.Embeddable"})
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
 
@@ -66,6 +68,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private ValidationEngine<ConverterDeclaration> converterEngine;
     private ValidationEngine<ConverterCatalog> catalogEngine;
     private ValidationEngine<InheritanceCatalog> inheritanceEngine;
+    private ValidationEngine<EmbeddingContext> embeddingEngine;
     private InheritanceNodeReader nodeReader;
     private DiagnosticReporter reporter;
     private EntityDeclarationReader entityReader;
@@ -87,6 +90,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 this.converterEngine = ValidationEngine.of(mode, ConverterValidationRules.declarationRules());
                 this.catalogEngine = ValidationEngine.of(mode, ConverterValidationRules.catalogRules());
                 this.inheritanceEngine = ValidationEngine.of(mode, InheritanceValidationRules.rules());
+                this.embeddingEngine = ValidationEngine.of(mode, EmbeddableValidationRules.contextRules());
                 this.reporter = new DiagnosticReporter(environment.getMessager(), mode);
                 this.annotations = new Annotations(environment.getElementUtils());
                 TypeDescriptors descriptors = new TypeDescriptors(environment.getTypeUtils());
@@ -122,6 +126,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         entities.forEach(this::validateEntity);
         converters.forEach((name, type) -> validateConverter(type));
         validateCatalog();
+        validateEmbeddings();
         validateHierarchies();
         return false;
     }
@@ -130,7 +135,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                          Map<String, TypeElement> converters) {
         if (element instanceof TypeElement type && (Annotations.ENTITY.equals(annotation)
                 || Annotations.MAPPED_SUPERCLASS.equals(annotation)
-                || Annotations.INHERITANCE.equals(annotation))) {
+                || Annotations.INHERITANCE.equals(annotation) || Annotations.EMBEDDABLE.equals(annotation))) {
             entities.add(type);
         } else if (element instanceof TypeElement type && Annotations.CONVERTER.equals(annotation)) {
             converters.put(type.getQualifiedName().toString(), type);
@@ -147,6 +152,26 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         register(type);
         nodeReader.superclass(type).ifPresent(this::register);
         reporter.report(type, entityEngine.validate(declaration).violations());
+        discoverEmbeddables(type);
+    }
+
+    private void discoverEmbeddables(TypeElement type) {
+        entityReader.embeddedTypes(type).forEach(embeddable -> {
+            String name = embeddable.getQualifiedName().toString();
+            if (!declarations.containsKey(name)) {
+                declarations.put(name, entityReader.read(embeddable));
+                register(embeddable);
+                discoverEmbeddables(embeddable);
+            }
+        });
+    }
+
+    private void validateEmbeddings() {
+        List<EntityDeclaration> known = new ArrayList<>(declarations.values());
+        known.stream().filter(EntityDeclaration::hasAttributeMapping)
+                .forEach(owner -> embeddingEngine.validate(new EmbeddingContext(owner, known)).violations()
+                        .forEach(violation -> reporter.report(typeElements.get(violation.subject()),
+                                List.of(violation))));
     }
 
     private void register(TypeElement type) {
@@ -185,6 +210,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         rules.addAll(ConstructorValidationRules.rules());
         rules.addAll(AttributeValidationRules.rules());
         rules.addAll(ConverterValidationRules.usageRules());
+        rules.addAll(EmbeddableValidationRules.declarationRules());
         return List.copyOf(rules);
     }
 }
