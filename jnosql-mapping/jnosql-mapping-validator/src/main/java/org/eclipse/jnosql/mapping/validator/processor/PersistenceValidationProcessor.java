@@ -60,7 +60,8 @@ import java.util.TreeSet;
  * Internal implementation; not part of the supported API.
  */
 @SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass", "jakarta.nosql.Convert",
-        "jakarta.nosql.Converter", "jakarta.nosql.Inheritance", "jakarta.nosql.Embeddable"})
+        "jakarta.nosql.Converter", "jakarta.nosql.Inheritance", "jakarta.nosql.Embeddable", "jakarta.nosql.DiscriminatorValue",
+        "jakarta.nosql.DiscriminatorColumn"})
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
 
@@ -79,6 +80,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private final Map<String, InheritanceNode> nodes = new TreeMap<>();
     private final Map<String, EntityDeclaration> declarations = new TreeMap<>();
     private final Map<String, TypeElement> typeElements = new TreeMap<>();
+    private final Set<String> deferred = new TreeSet<>();
 
     @Override
     public synchronized void init(ProcessingEnvironment environment) {
@@ -123,6 +125,8 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 collect(name, element, entities, converters);
             }
         }
+        deferred.stream().map(name -> processingEnv.getElementUtils().getTypeElement(name))
+                .filter(java.util.Objects::nonNull).forEach(entities::add);
         entities.forEach(this::validateEntity);
         converters.forEach((name, type) -> validateConverter(type));
         validateCatalog();
@@ -135,7 +139,9 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                          Map<String, TypeElement> converters) {
         if (element instanceof TypeElement type && (Annotations.ENTITY.equals(annotation)
                 || Annotations.MAPPED_SUPERCLASS.equals(annotation)
-                || Annotations.INHERITANCE.equals(annotation) || Annotations.EMBEDDABLE.equals(annotation))) {
+                || Annotations.INHERITANCE.equals(annotation) || Annotations.EMBEDDABLE.equals(annotation)
+                || Annotations.DISCRIMINATOR_VALUE.equals(annotation)
+                || Annotations.DISCRIMINATOR_COLUMN.equals(annotation))) {
             entities.add(type);
         } else if (element instanceof TypeElement type && Annotations.CONVERTER.equals(annotation)) {
             converters.put(type.getQualifiedName().toString(), type);
@@ -149,6 +155,11 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private void validateEntity(TypeElement type) {
         EntityDeclaration declaration = entityReader.read(type);
         declarations.put(declaration.qualifiedName(), declaration);
+        if (entityReader.hasUnresolvedFieldTypes(type)) {
+            deferred.add(declaration.qualifiedName());
+        } else {
+            deferred.remove(declaration.qualifiedName());
+        }
         register(type);
         nodeReader.superclass(type).ifPresent(this::register);
         reporter.report(type, entityEngine.validate(declaration).violations());
@@ -176,8 +187,8 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
 
     private void register(TypeElement type) {
         String name = type.getQualifiedName().toString();
-        typeElements.putIfAbsent(name, type);
-        nodes.computeIfAbsent(name, key -> nodeReader.read(type));
+        typeElements.put(name, type);
+        nodes.put(name, nodeReader.read(type));
     }
 
     private void validateHierarchies() {
