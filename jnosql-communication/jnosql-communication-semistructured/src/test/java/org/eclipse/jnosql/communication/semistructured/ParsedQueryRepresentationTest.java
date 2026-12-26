@@ -104,4 +104,31 @@ class ParsedQueryRepresentationTest {
                 .isEqualTo("UPDATE Product SET stock = stock - <value>, name = :name WHERE id = :id")
                 .doesNotContain("SECRET", "99");
     }
+
+    @Test
+    @DisplayName("Should keep the parameter name in native predicates after binding")
+    void shouldNotExposeValuesInNativePredicates() {
+        var manager = Mockito.mock(DatabaseManager.class);
+        var statement = new SelectQueryParser().prepare("FROM Product WHERE UPPER(name) = :secret", null, manager, observer);
+        statement.bind("secret", "SECRET").result();
+        var captor = ArgumentCaptor.forClass(SelectQuery.class);
+        Mockito.verify(manager).select(captor.capture());
+        var query = captor.getValue();
+        assertThat(query.toString()).isEqualTo("FROM Product WHERE UPPER(name) = :secret");
+        assertThat(query.condition().orElseThrow().rightOperand())
+                .isInstanceOf(CriteriaOperand.Constant.class);
+        assertThat(((CriteriaOperand.Constant) query.condition().orElseThrow().rightOperand()).value().get())
+                .isEqualTo("SECRET");
+    }
+
+    @Test
+    @DisplayName("Should keep the parentheses of nested evaluable functions in calculated assignments")
+    void shouldKeepGroupingOfNestedFunctions() {
+        var manager = Mockito.mock(DatabaseManager.class);
+        var statement = new UpdateQueryParser().prepare("UPDATE Product SET price = price * (1 - :discount)", manager, observer);
+        statement.bind("discount", 2).result();
+        var captor = ArgumentCaptor.forClass(UpdateQuery.class);
+        Mockito.verify(manager).update(captor.capture());
+        assertThat(captor.getValue().toString()).startsWith("UPDATE Product SET price = price * (1 - ");
+    }
 }
