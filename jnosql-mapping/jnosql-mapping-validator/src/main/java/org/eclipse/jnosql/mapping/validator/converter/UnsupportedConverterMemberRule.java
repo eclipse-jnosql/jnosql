@@ -30,7 +30,7 @@ final class UnsupportedConverterMemberRule implements ValidationRule<EntityDecla
 
     @Override
     public List<ValidationViolation> validate(EntityDeclaration declaration) {
-        if (!declaration.isEntity()) {
+        if (!declaration.hasAttributeMapping()) {
             return List.of();
         }
         return declaration.staticMembers().stream().filter(member -> member.converted() && !member.mapped())
