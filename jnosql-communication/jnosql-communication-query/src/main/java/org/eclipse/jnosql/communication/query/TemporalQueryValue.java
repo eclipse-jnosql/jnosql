@@ -70,6 +70,11 @@ public enum TemporalQueryValue implements QueryValue<Temporal> {
     }
 
     @Override
+    public String toString() {
+        return name().replace('_', ' ');
+    }
+
+    @Override
     public ValueType type() {
         return ValueType.TEMPORAL;
     }
