@@ -36,7 +36,7 @@ final class UnsupportedPersistentMemberRule implements ValidationRule<EntityDecl
         }
         return declaration.staticMembers().stream().filter(StaticMember::mapped)
                 .map(member -> new ValidationViolation(ID, declaration.qualifiedName(), member.property(),
-                        "Entity " + declaration.simpleName() + " maps the static field " + member.property()
+                        (declaration.isEntity() ? "Entity " : "Embeddable ") + declaration.simpleName() + " maps the static field " + member.property()
                                 + ", which is not an instance property.",
                         "Map an instance field or remove the mapping annotation."))
                 .toList();
