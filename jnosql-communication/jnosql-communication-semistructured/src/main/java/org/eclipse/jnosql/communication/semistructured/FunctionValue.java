@@ -16,7 +16,9 @@ import org.eclipse.jnosql.communication.Params;
 import org.eclipse.jnosql.communication.QueryException;
 import org.eclipse.jnosql.communication.TypeSupplier;
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.Fragment;
 import org.eclipse.jnosql.communication.format.ReadableValue;
+import org.eclipse.jnosql.communication.format.ScalarExpressionFormatter;
 import org.eclipse.jnosql.communication.function.EvaluableFunction;
 import org.eclipse.jnosql.communication.function.FunctionArgument;
 import org.eclipse.jnosql.communication.query.ParamQueryValue;
@@ -24,6 +26,7 @@ import org.eclipse.jnosql.communication.query.QueryPath;
 import org.eclipse.jnosql.communication.query.QueryValue;
 import org.eclipse.jnosql.communication.query.ValueType;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -162,6 +165,12 @@ final class FunctionValue implements Value, ReadableValue {
     @Override
     public String readable() {
         return definition.toString();
+    }
+
+    @Override
+    public Fragment fragment() {
+        var operands = Collections.nCopies(definition.params().length, Fragment.atom(""));
+        return new Fragment(readable(), ScalarExpressionFormatter.format(definition.name(), operands).precedence());
     }
 
     @Override
