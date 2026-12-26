@@ -12,6 +12,7 @@
 package org.eclipse.jnosql.communication.semistructured;
 
 import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.FunctionFormatter;
 import org.eclipse.jnosql.communication.function.NativeFunction;
 
 import java.util.Objects;
@@ -45,6 +46,11 @@ public sealed interface CriteriaOperand {
         public Attribute {
             Objects.requireNonNull(name, "name is required");
         }
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 
     /**
@@ -58,6 +64,11 @@ public sealed interface CriteriaOperand {
         public Constant {
             Objects.requireNonNull(value, "value is required");
         }
+
+        @Override
+        public String toString() {
+            return ConstantFormatter.format(value);
+        }
     }
 
     /**
@@ -68,6 +79,11 @@ public sealed interface CriteriaOperand {
     record Function(NativeFunction function) implements CriteriaOperand {
         public Function {
             Objects.requireNonNull(function, "function is required");
+        }
+
+        @Override
+        public String toString() {
+            return FunctionFormatter.format(function);
         }
     }
 }
