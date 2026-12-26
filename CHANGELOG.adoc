@@ -8,6 +8,13 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 == [Unreleased]
 
+=== Changed
+
+- Improve the human-readable `toString()` of query values, functions and operands, showing literals, parameters, attribute references and scalar expressions without evaluating them or exposing bound values
+- Improve the human-readable `toString()` of query conditions, preserving boolean grouping and operator precedence
+- Improve the human-readable `toString()` of SELECT, DELETE and UPDATE queries in the query module, shared by parsed and method-name queries
+- Improve the human-readable `toString()` of the semistructured SELECT, DELETE and UPDATE execution queries, including pagination, without evaluating lazy values or exposing bound parameters
+
 == [1.3.0] - 2026-12-16
 
 === Added
