@@ -74,6 +74,13 @@ public class Product {
 }
 ----
 
+=== Persistence Validation
+
+The `jnosql-mapping-validator` module provides a Java annotation processor that validates persistence declarations
+(entities, identifiers, constructors, attributes, converters, inheritance and embeddables) while the application is
+compiled. It does not depend on the reflection mapping, JNoSQL Lite, CDI or any database, and it is activated through
+the compiler configuration, not by the dependency alone. See the link:PERSISTENCE-VALIDATION.adoc[persistence validation guide].
+
 === Template API
 
 `Template` is the common Jakarta NoSQL persistence abstraction. CDI manages the injection of the configured persistence components:
@@ -466,6 +473,7 @@ The supporting services, the JNoSQL modules, and the database drivers needed dep
 * https://github.com/JNOSQL/demos-se[Java SE demos]
 * https://jakarta.ee/specifications/nosql/[Jakarta NoSQL], https://jakarta.ee/specifications/data/[Jakarta Data] and https://github.com/jakartaee/query[Jakarta Query] specifications
 * link:MAPPING.adoc[Mapping API] and the communication layer notes in this repository
+* link:PERSISTENCE-VALIDATION.adoc[Persistence validation], build-time validation of mapping declarations
 * link:MIGRATION.adoc[Migration guide], for upgrading from 1.0.0-b6 (Jakarta EE 9 package names and the reduced scope of Jakarta NoSQL)
 * link:CHANGELOG.adoc[Changelog]
 
