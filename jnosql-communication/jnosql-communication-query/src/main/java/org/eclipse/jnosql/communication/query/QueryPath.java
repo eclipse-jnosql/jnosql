@@ -42,6 +42,11 @@ public record QueryPath(String value) implements QueryValue<String>  {
         return value;
     }
 
+    @Override
+    public String toString() {
+        return value;
+    }
+
     /**
      * Creates a {@code QueryPath} for the given path expression.
      *
