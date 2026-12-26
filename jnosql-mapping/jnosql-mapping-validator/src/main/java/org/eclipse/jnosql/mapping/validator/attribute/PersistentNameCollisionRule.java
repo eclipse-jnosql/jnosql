@@ -28,7 +28,8 @@ import java.util.TreeMap;
 /**
  * ATR-001: distinct logical properties of an entity must not resolve to the same effective persistent name.
  * Declarations of one property are counted once, and the effective name already applies the annotation values and
- * the property default. Collisions that come from discriminators or embedding belong to later rules.
+ * the property default. Embedded attributes are not compared here, because their names depend on the embedding strategy and
+ * their collisions belong to the embeddable rules, and discriminator collisions belong to the inheritance rules.
  */
 final class PersistentNameCollisionRule implements ValidationRule<EntityDeclaration> {
 
@@ -36,11 +37,12 @@ final class PersistentNameCollisionRule implements ValidationRule<EntityDeclarat
 
     @Override
     public List<ValidationViolation> validate(EntityDeclaration declaration) {
-        if (!declaration.isEntity()) {
+        if (!declaration.hasAttributeMapping()) {
             return List.of();
         }
         Map<String, AttributeDeclaration> byProperty = new LinkedHashMap<>();
-        declaration.attributes().forEach(attribute -> byProperty.putIfAbsent(attribute.property(), attribute));
+        declaration.attributes().stream().filter(attribute -> !attribute.embedded())
+                .forEach(attribute -> byProperty.putIfAbsent(attribute.property(), attribute));
         Map<String, List<String>> propertiesByName = new TreeMap<>();
         byProperty.values().forEach(attribute -> propertiesByName
                 .computeIfAbsent(attribute.name(), name -> new ArrayList<>()).add(attribute.property()));
