@@ -70,6 +70,16 @@ public record EntityDeclaration(String qualifiedName, String simpleName, String 
     }
 
     /**
+     * Indicates whether the type owns persistent attributes that the attribute and converter rules validate: the
+     * entities and the embeddables. Mapped superclasses are validated through the types that inherit them.
+     *
+     * @return {@code true} when the type is an entity or an embeddable
+     */
+    public boolean hasAttributeMapping() {
+        return entity || embeddable;
+    }
+
+    /**
      * Indicates whether the type declares the entity and the mapped superclass roles at once.
      *
      * @return {@code true} when both roles are declared
