@@ -21,4 +21,12 @@ public interface ReadableValue {
      * @return the human-readable description of the value, for example {@code UPPER(:name)} or {@code LOCAL DATE}
      */
     String readable();
+
+    /**
+     * @return the description together with its binding strength, so that composing it into a larger scalar
+     * expression keeps the required parentheses; an atom unless the value is itself an operation
+     */
+    default Fragment fragment() {
+        return Fragment.atom(readable());
+    }
 }
