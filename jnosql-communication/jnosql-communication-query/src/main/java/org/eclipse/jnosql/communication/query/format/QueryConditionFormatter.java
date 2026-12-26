@@ -61,7 +61,7 @@ public final class QueryConditionFormatter {
         if (operands.size() != 1) {
             return ConditionFormatter.unsupported(Condition.NOT);
         }
-        var operand = operands.getFirst();
+        var operand = operands.get(0);
         return isPredicate(operand) ? predicate(operand, true) : ConditionFormatter.negation(fragment(operand));
     }
 
@@ -70,7 +70,7 @@ public final class QueryConditionFormatter {
         if (operands.size() != 1) {
             return ConditionFormatter.unsupported(Condition.IGNORE_CASE);
         }
-        return ConditionFormatter.ignoreCase(fragment(operands.getFirst()));
+        return ConditionFormatter.ignoreCase(fragment(operands.get(0)));
     }
 
     private static Fragment predicate(QueryCondition condition, boolean negated) {
