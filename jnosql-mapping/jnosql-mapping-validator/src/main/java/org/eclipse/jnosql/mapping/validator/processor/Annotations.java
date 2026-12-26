@@ -32,6 +32,8 @@ final class Annotations {
     static final String MAPPED_SUPERCLASS = "jakarta.nosql.MappedSuperclass";
     static final String EMBEDDABLE = "jakarta.nosql.Embeddable";
     static final String INHERITANCE = "jakarta.nosql.Inheritance";
+    static final String DISCRIMINATOR_VALUE = "jakarta.nosql.DiscriminatorValue";
+    static final String DISCRIMINATOR_COLUMN = "jakarta.nosql.DiscriminatorColumn";
     static final String ID = "jakarta.nosql.Id";
     static final String COLUMN = "jakarta.nosql.Column";
     static final String CONVERT = "jakarta.nosql.Convert";
