@@ -77,7 +77,7 @@ final class DefaultEvaluableFunction implements EvaluableFunction {
 
     @Override
     public String toString() {
-        return "EvaluableFunction{" + function + ", arguments=" + arguments + '}';
+        return FunctionFormatter.format(this);
     }
 
     private Value evaluated() {
