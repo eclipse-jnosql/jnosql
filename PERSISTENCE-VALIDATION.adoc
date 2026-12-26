@@ -29,7 +29,9 @@ has no effect on diagnostics.
 
 === Availability is not activation
 
-Adding `jnosql-mapping-validator` to the classpath does *not* by itself make the compiler run the processor.
+`jnosql-mapping-validator` is a regular dependency of `jnosql-mapping-core`, so it is available transitively to
+applications that use JNoSQL, without declaring it. Mapping Core does not call it at runtime.
+Availability on the classpath does *not* by itself make the compiler run the processor.
 The artifact registers the processor with the standard `META-INF/services/javax.annotation.processing.Processor`
 file, but whether the compiler discovers it from the classpath depends on the compiler:
 
@@ -38,8 +40,10 @@ file, but whether the compiler discovers it from the classpath depends on the co
 * An explicit processor path (`-processorpath`, or `annotationProcessorPaths` in Maven) activates the processor
   with the JDK that was tested here, in plain `javac` and in Maven.
 
-Only JDK 25 was available for verification. The module targets Java 21, the minimum version of JNoSQL 2.0.
-Check the behavior of your own JDK before relying on classpath discovery, and prefer the explicit processor path.
+Only JDK 25 was available for verification. On Java 21, `javac` normally discovers processors from the classpath, so
+the transitive dependency can activate the validator by default; this was not verified here. Java 23 and newer
+require explicit activation, and the compiler defaults are not bypassed. Prefer the explicit processor path, which
+works on every version.
 
 === Maven
 
