@@ -14,13 +14,17 @@
  */
 package org.eclipse.jnosql.mapping.validator.processor;
 
+import org.eclipse.jnosql.mapping.validator.attribute.AttributeValidationRules;
 import org.eclipse.jnosql.mapping.validator.config.ValidationConfigurationException;
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
+import org.eclipse.jnosql.mapping.validator.constructor.ConstructorValidationRules;
+import org.eclipse.jnosql.mapping.validator.converter.ConverterValidationRules;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationEngine;
-import org.eclipse.jnosql.mapping.validator.engine.ValidationResult;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
 import org.eclipse.jnosql.mapping.validator.entity.EntityValidationRules;
 import org.eclipse.jnosql.mapping.validator.identifier.IdentifierValidationRules;
+import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
+import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 
 import javax.annotation.processing.AbstractProcessor;
@@ -29,12 +33,16 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.annotation.processing.SupportedOptions;
 import javax.lang.model.SourceVersion;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 import javax.tools.Diagnostic;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -46,13 +54,20 @@ import java.util.TreeSet;
  * ({@code ERROR} by default, {@code WARN} or {@code OFF}); an unsupported value is a compiler error.
  * Internal implementation; not part of the supported API.
  */
-@SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass"})
+@SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass", "jakarta.nosql.Convert",
+        "jakarta.nosql.Converter"})
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
 
-    private ValidationEngine<EntityDeclaration> engine;
+    private ValidationEngine<EntityDeclaration> entityEngine;
+    private ValidationEngine<ConverterDeclaration> converterEngine;
+    private ValidationEngine<ConverterCatalog> catalogEngine;
     private DiagnosticReporter reporter;
-    private EntityDeclarationReader reader;
+    private EntityDeclarationReader entityReader;
+    private ConverterReader converterReader;
+    private Annotations annotations;
+    private final Map<String, ConverterDeclaration> autoApplied = new TreeMap<>();
+    private final Map<String, TypeElement> converterElements = new TreeMap<>();
 
     @Override
     public synchronized void init(ProcessingEnvironment environment) {
@@ -60,9 +75,15 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         try {
             ValidationMode mode = ValidationMode.resolve(environment.getOptions().get(ValidationMode.PROPERTY));
             if (mode.isEnabled()) {
-                this.engine = ValidationEngine.of(mode, rules());
+                this.entityEngine = ValidationEngine.of(mode, entityRules());
+                this.converterEngine = ValidationEngine.of(mode, ConverterValidationRules.declarationRules());
+                this.catalogEngine = ValidationEngine.of(mode, ConverterValidationRules.catalogRules());
                 this.reporter = new DiagnosticReporter(environment.getMessager(), mode);
-                this.reader = new EntityDeclarationReader(environment.getTypeUtils());
+                this.annotations = new Annotations(environment.getElementUtils());
+                TypeDescriptors descriptors = new TypeDescriptors(environment.getTypeUtils());
+                this.converterReader = new ConverterReader(environment.getTypeUtils(), annotations, descriptors);
+                this.entityReader = new EntityDeclarationReader(environment.getTypeUtils(), annotations,
+                        descriptors, converterReader);
             }
         } catch (ValidationConfigurationException exception) {
             environment.getMessager().printMessage(Diagnostic.Kind.ERROR,
@@ -76,23 +97,61 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     }
 
     @Override
-    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
-        if (engine == null) {
+    public boolean process(Set<? extends TypeElement> supported, RoundEnvironment round) {
+        if (entityEngine == null) {
             return false;
         }
-        Set<TypeElement> types = new TreeSet<>(Comparator.comparing(type -> type.getQualifiedName().toString()));
-        annotations.forEach(annotation -> round.getElementsAnnotatedWith(annotation).stream()
-                .filter(TypeElement.class::isInstance).map(TypeElement.class::cast).forEach(types::add));
-        for (TypeElement type : types) {
-            ValidationResult result = engine.validate(reader.read(type));
-            reporter.report(type, result.violations());
+        Set<TypeElement> entities = new TreeSet<>(Comparator.comparing(type -> type.getQualifiedName().toString()));
+        Map<String, TypeElement> converters = new TreeMap<>();
+        for (TypeElement annotation : supported) {
+            String name = annotation.getQualifiedName().toString();
+            for (Element element : round.getElementsAnnotatedWith(annotation)) {
+                collect(name, element, entities, converters);
+            }
         }
+        entities.forEach(type -> reporter.report(type, entityEngine.validate(entityReader.read(type)).violations()));
+        converters.forEach((name, type) -> validateConverter(type));
+        validateCatalog();
         return false;
     }
 
-    private static List<ValidationRule<EntityDeclaration>> rules() {
+    private void collect(String annotation, Element element, Set<TypeElement> entities,
+                         Map<String, TypeElement> converters) {
+        if (element instanceof TypeElement type && (Annotations.ENTITY.equals(annotation)
+                || Annotations.MAPPED_SUPERCLASS.equals(annotation))) {
+            entities.add(type);
+        } else if (element instanceof TypeElement type && Annotations.CONVERTER.equals(annotation)) {
+            converters.put(type.getQualifiedName().toString(), type);
+        } else if (Annotations.CONVERT.equals(annotation)) {
+            annotations.type(element, Annotations.CONVERT).filter(mirror -> mirror.getKind() == TypeKind.DECLARED)
+                    .map(mirror -> (TypeElement) processingEnv.getTypeUtils().asElement(mirror))
+                    .ifPresent(type -> converters.put(type.getQualifiedName().toString(), type));
+        }
+    }
+
+    private void validateConverter(TypeElement type) {
+        ConverterDeclaration declaration = converterReader.read(type);
+        converterElements.put(declaration.qualifiedName(), type);
+        if (declaration.autoApply()) {
+            autoApplied.put(declaration.qualifiedName(), declaration);
+        }
+        reporter.report(type, converterEngine.validate(declaration).violations());
+    }
+
+    private void validateCatalog() {
+        if (autoApplied.size() < 2) {
+            return;
+        }
+        catalogEngine.validate(new ConverterCatalog(new ArrayList<>(autoApplied.values()))).violations()
+                .forEach(violation -> reporter.report(converterElements.get(violation.subject()), List.of(violation)));
+    }
+
+    private static List<ValidationRule<EntityDeclaration>> entityRules() {
         List<ValidationRule<EntityDeclaration>> rules = new ArrayList<>(EntityValidationRules.rules());
         rules.addAll(IdentifierValidationRules.rules());
+        rules.addAll(ConstructorValidationRules.rules());
+        rules.addAll(AttributeValidationRules.rules());
+        rules.addAll(ConverterValidationRules.usageRules());
         return List.copyOf(rules);
     }
 }
