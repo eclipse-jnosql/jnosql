@@ -18,15 +18,23 @@ import jakarta.nosql.Entity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.SourceVersion;
+import javax.lang.model.element.TypeElement;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -110,6 +118,89 @@ class PersistenceValidationIntegrationTest {
         assertThat(diagnostics.getDiagnostics()).filteredOn(item -> item.getKind() == Diagnostic.Kind.ERROR)
                 .anyMatch(item -> item.getMessage(null).contains("[JNoSQL ID-002]"));
         Files.deleteIfExists(generated);
+    }
+
+    @Test
+    @DisplayName("Should require the attribute type to be accepted by the converter input")
+    void shouldRequireConverterToAcceptTheAttributeType() throws Exception {
+        String converters = """
+                class IntConverter implements AttributeConverter<Integer, String> {
+                    public String convertToDatabaseColumn(Integer value) { return null; }
+                    public Integer convertToEntityAttribute(String value) { return null; }
+                }
+                @MappedSuperclass abstract class Base<T> { @Convert(IntConverter.class) @Column T value; }
+                """;
+        var incompatible = ProcessorCompilation.compile(null, converters + """
+                @Entity class Wide { @Id String id; @Convert(IntConverter.class) @Column Number amount; }
+                @Entity class Money extends Base<java.math.BigDecimal> { @Id String id; }
+                """);
+        var compatible = ProcessorCompilation.compile(null, converters + """
+                @Entity class Narrow { @Id String id; @Convert(IntConverter.class) @Column int amount; }
+                @Entity class Count extends Base<Integer> { @Id String id; }
+                """);
+
+        assertThat(incompatible.errorsOf("CNV-002")).hasSize(2);
+        assertThat(compatible.jnosqlErrors()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should report INH-001 for a discriminator annotation on a type without a mapping role")
+    void shouldCollectDiscriminatorAnnotationsOnPlainTypes() throws Exception {
+        var outcome = ProcessorCompilation.compile(null, """
+                @DiscriminatorValue("x") class Plain { }
+                """);
+
+        assertThat(outcome.errorsOf("INH-001")).singleElement().asString().contains("Plain");
+    }
+
+    @Test
+    @DisplayName("Should validate an entity again when a type it uses is generated in a later round")
+    void shouldRevisitDeferredDeclarations() throws Exception {
+        String entity = """
+                @Entity class Customer { @Id String id; @Column Address address; @Column("city") String town; }
+                """;
+        var generated = ProcessorCompilation.compile(null, entity, new SourceGenerator("app.Address", """
+                package app;
+                import jakarta.nosql.*;
+                @Embeddable public class Address { @Column String city; }
+                """));
+
+        assertThat(generated.errorsOf("EMB-007")).singleElement().asString().contains("address.city and town");
+    }
+
+    private static final class SourceGenerator extends AbstractProcessor {
+
+        private final String name;
+        private final String code;
+        private boolean generated;
+
+        SourceGenerator(String name, String code) {
+            this.name = name;
+            this.code = code;
+        }
+
+        @Override
+        public Set<String> getSupportedAnnotationTypes() {
+            return Set.of("*");
+        }
+
+        @Override
+        public SourceVersion getSupportedSourceVersion() {
+            return SourceVersion.latestSupported();
+        }
+
+        @Override
+        public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
+            if (!generated) {
+                generated = true;
+                try (Writer writer = processingEnv.getFiler().createSourceFile(name).openWriter()) {
+                    writer.write(code);
+                } catch (IOException exception) {
+                    throw new UncheckedIOException(exception);
+                }
+            }
+            return false;
+        }
     }
 
     private static String location(Class<?> type) throws Exception {
