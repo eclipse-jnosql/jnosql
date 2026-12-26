@@ -1,0 +1,60 @@
+/*
+ *  Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *   All rights reserved. This program and the accompanying materials
+ *  are made available under the terms of the Eclipse Public License 2.0
+ * and Apache License v2.0 which accompanies this distribution.
+ * The Eclipse Public License is available at https://www.eclipse.org/legal/epl-2.0
+ * and the Apache License v2.0 is available at https://www.apache.org/licenses/LICENSE-2.0.
+ * You may elect to redistribute this code under either of these licenses.
+ *
+ */
+package org.eclipse.jnosql.communication.semistructured;
+
+import org.eclipse.jnosql.communication.ParamValue;
+import org.eclipse.jnosql.communication.Value;
+import org.eclipse.jnosql.communication.format.LiteralFormatter;
+import org.eclipse.jnosql.communication.format.ParameterFormatter;
+import org.eclipse.jnosql.communication.format.ReadableValue;
+import org.eclipse.jnosql.communication.function.EvaluableFunction;
+
+import java.util.Collection;
+
+/**
+ * Builds the readable form of a {@link CriteriaOperand.Constant}. Parameters are shown by name, and lazy values
+ * by the description they give of their own structure, so formatting never evaluates them nor reads a bound
+ * parameter. Only plain values, which hold an already materialized object, are read; any other implementation is shown as an opaque value.
+ */
+final class ConstantFormatter {
+
+    private static final String OPAQUE_VALUE = "<value>";
+    private static final Class<?> PLAIN = Value.of("").getClass();
+    private static final Class<?> NULL = Value.ofNull().getClass();
+
+    private ConstantFormatter() {
+    }
+
+    static String format(Value value) {
+        return switch (value) {
+            case ParamValue parameter -> ParameterFormatter.of(parameter.getName());
+            case ReadableValue readable -> readable.readable();
+            case EvaluableFunction function -> function.toString();
+            default -> plain(value) ? literal(value.get()) : OPAQUE_VALUE;
+        };
+    }
+
+    // an unknown implementation may compute its result on every read, so it is never read
+    private static boolean plain(Value value) {
+        return value.getClass() == PLAIN || value.getClass() == NULL;
+    }
+
+    private static String literal(Object object) {
+        if (object instanceof Collection<?> items) {
+            return LiteralFormatter.group(items.stream().map(ConstantFormatter::item).toList());
+        }
+        return LiteralFormatter.format(object);
+    }
+
+    private static String item(Object item) {
+        return item instanceof Value value ? format(value) : literal(item);
+    }
+}
