@@ -31,7 +31,7 @@ final class UnsupportedPersistentMemberRule implements ValidationRule<EntityDecl
 
     @Override
     public List<ValidationViolation> validate(EntityDeclaration declaration) {
-        if (!declaration.isEntity()) {
+        if (!declaration.hasAttributeMapping()) {
             return List.of();
         }
         return declaration.staticMembers().stream().filter(StaticMember::mapped)
