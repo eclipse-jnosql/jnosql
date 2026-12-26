@@ -15,6 +15,7 @@
 package org.eclipse.jnosql.mapping.validator.identifier;
 
 import org.eclipse.jnosql.mapping.validator.model.AttributeDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.ConstructorDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ParameterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
@@ -33,14 +34,19 @@ class MissingIdentifierRuleTest {
     private static EntityDeclaration entity(boolean abstractType, List<AttributeDeclaration> attributes,
                                             List<ParameterDeclaration> parameters) {
         return new EntityDeclaration("app.Product", "Product", "a class", true, false, false, abstractType,
-                false, attributes, parameters);
+                false, false, false, attributes, List.of(),
+                parameters.isEmpty() ? List.of() : List.of(new ConstructorDeclaration("Product()", parameters)));
+    }
+
+    private static AttributeDeclaration attribute(String name, boolean id) {
+        return new AttributeDeclaration(name, name, STRING, id, "", "", null);
     }
 
     @Test
     @DisplayName("Should report ID-001 when a required identifier is missing")
     void shouldReportMissingIdentifier() {
         var rule = new MissingIdentifierRule(declaration -> true);
-        var declaration = entity(false, List.of(new AttributeDeclaration("name", "name", STRING, false, false)),
+        var declaration = entity(false, List.of(attribute("name", false)),
                 List.of());
 
         assertThat(rule.validate(declaration)).singleElement()
@@ -52,7 +58,7 @@ class MissingIdentifierRuleTest {
     @Test
     @DisplayName("Should not report when the identifier is not required, is inherited by an abstract type or exists")
     void shouldNotReportWhenNotApplicable() {
-        var identified = entity(false, List.of(new AttributeDeclaration("id", "id", STRING, true, false)), List.of());
+        var identified = entity(false, List.of(attribute("id", true)), List.of());
         var noId = entity(false, List.of(), List.of());
 
         assertThat(new MissingIdentifierRule(declaration -> true).validate(identified)).isEmpty();
@@ -64,8 +70,8 @@ class MissingIdentifierRuleTest {
     @Test
     @DisplayName("Should resolve one effective identifier from the field, or from the constructor when no field exists")
     void shouldResolveEffectiveIdentifier() {
-        var field = new AttributeDeclaration("id", "id", TypeDescriptor.of("java.lang.Long"), true, false);
-        var parameter = new ParameterDeclaration("id", TypeDescriptor.of("java.lang.Long"), true, false);
+        var field = new AttributeDeclaration("id", "id", TypeDescriptor.of("java.lang.Long"), true, "", "", null);
+        var parameter = new ParameterDeclaration("id", "id", TypeDescriptor.of("java.lang.Long"), true, true, false);
 
         assertThat(LogicalIdentifiers.of(entity(false, List.of(field), List.of(parameter))).effective())
                 .hasValueSatisfying(identifier -> assertThat(identifier.bound()).isTrue());
