@@ -11,6 +11,7 @@
  */
 package org.eclipse.jnosql.communication.query.data;
 
+import org.eclipse.jnosql.communication.query.format.QueryValueFormatter;
 import org.eclipse.jnosql.communication.query.Function;
 
 import java.util.Objects;
