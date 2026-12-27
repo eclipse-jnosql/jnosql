@@ -16,7 +16,6 @@ package org.eclipse.jnosql.mapping.semistructured.entities;
 
 import jakarta.nosql.Column;
 import jakarta.nosql.Embeddable;
-import jakarta.nosql.Id;
 
 import java.util.Map;
 import java.util.Objects;
@@ -24,7 +23,7 @@ import java.util.Objects;
 @Embeddable
 public class Program {
 
-    @Id
+    @Column("_id")
     private String name;
 
     @Column
