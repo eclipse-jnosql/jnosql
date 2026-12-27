@@ -45,9 +45,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.TreeMap;
 
 /**
- * Adapts a repository known to the compiler to the {@link RepositoryDeclaration} the repository rules validate. Inherited methods and the generic interfaces come from compiler metadata, so
- * repositories and entities compiled in another module are read like the ones being compiled. A type the compiler cannot resolve yet is
- * described as unresolved, so the rules defer, and the result states it so the processor reads the repository again in a
+ * Adapts a repository known to the compiler to the {@link RepositoryDeclaration} the repository rules validate.
+ * Inherited methods and the generic interfaces come from compiler metadata, so repositories and entities compiled in
+ * another module are read like the ones being compiled. A type the compiler cannot resolve yet is described as
+ * unresolved, so the rules defer, and the result states it so the processor reads the repository again in a
  * later round. Internal implementation; not part of the supported API.
  */
 final class RepositoryDeclarationReader {
