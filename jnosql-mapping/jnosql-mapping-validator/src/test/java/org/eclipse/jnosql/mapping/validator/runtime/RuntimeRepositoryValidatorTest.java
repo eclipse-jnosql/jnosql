@@ -52,6 +52,14 @@ class RuntimeRepositoryValidatorTest {
     }
 
     @Test
+    @DisplayName("Should keep inherited methods that are only overloaded by a child")
+    void shouldNotHideOverloadedInheritedMethods() {
+        List<ValidationViolation> violations = validator.validateRepositories(List.of(Overloading.class));
+
+        assertThat(violations).extracting(ValidationViolation::ruleId).contains("MOD-001");
+    }
+
+    @Test
     @DisplayName("Should report modifier, derived and annotated query rules")
     void shouldReportInvalidRepositories() {
         List<ValidationViolation> violations = validator.validateRepositories(List.of(InvalidPeople.class));
@@ -116,6 +124,18 @@ class RuntimeRepositoryValidatorTest {
     interface Common<T, K> extends BasicRepository<T, K> {
         @Find
         List<T> all();
+    }
+
+    interface HiddenBase extends BasicRepository<Person, String> {
+        @Find
+        @OrderBy("missing")
+        List<Person> lookup(String name);
+    }
+
+    @Repository
+    interface Overloading extends HiddenBase {
+        @Find
+        List<Person> lookup(int age);
     }
 
     @Repository
