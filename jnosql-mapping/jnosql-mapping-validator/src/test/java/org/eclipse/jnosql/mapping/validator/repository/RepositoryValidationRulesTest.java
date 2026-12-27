@@ -54,7 +54,7 @@ class RepositoryValidationRulesTest {
     @DisplayName("Should accept a valid repository with built-in, derived, annotated and implemented methods")
     void shouldAcceptValidRepository() {
         var declaration = jnosql(abstractMethod("findByName"), abstractMethod("people", annotation(OperationAnnotation.QUERY)),
-                abstractMethod("add", annotation(OperationAnnotation.INSERT)),
+                RepositoryFixtures.operation("add", PERSON, List.of(PERSON), annotation(OperationAnnotation.INSERT)),
                 method("helper", MethodKind.DEFAULT, RepositoryFixtures.REPOSITORY_NAME),
                 method("findAll", MethodKind.ABSTRACT, "jakarta.data.repository.CrudRepository"),
                 method("secret", MethodKind.PRIVATE, RepositoryFixtures.REPOSITORY_NAME),
