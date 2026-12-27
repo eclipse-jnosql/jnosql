@@ -76,7 +76,7 @@ public class RepositoryDeleteByTest extends AbstractRepositoryTest {
     @DisplayName("should get error when return is invalid")
     void shouldGetErrorWhenReturnIsInvalid() {
         Assertions.assertThatThrownBy(() ->
-        comicBookRepository.deleteByYear(10))
+        invalidComicBookRepository.deleteByYear(10))
                 .isInstanceOf(UnsupportedOperationException.class);
 
     }
