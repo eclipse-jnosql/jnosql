@@ -183,7 +183,7 @@ final class RepositoryEntities {
         };
     }
 
-    private TypeSignature substituted(RepositoryMethod method, TypeSignature signature) {
+    TypeSignature substituted(RepositoryMethod method, TypeSignature signature) {
         GenericHierarchy.Reached reached = hierarchy.reached().get(method.declaringType());
         return reached == null ? signature : GenericHierarchy.substitute(signature, reached.bindings());
     }
