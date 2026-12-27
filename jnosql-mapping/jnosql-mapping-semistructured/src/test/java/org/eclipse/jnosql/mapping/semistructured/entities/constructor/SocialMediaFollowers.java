@@ -29,7 +29,7 @@ public class SocialMediaFollowers {
     @Column
     private List<String> followers;
 
-    public SocialMediaFollowers(@Id String id, @Column("followers") List<String> followers) {
+    public SocialMediaFollowers(@Id String id, @Column List<String> followers) {
         this.id = id;
         this.followers = followers;
     }
