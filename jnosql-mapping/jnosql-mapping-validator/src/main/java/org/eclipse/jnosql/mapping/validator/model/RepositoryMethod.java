@@ -69,4 +69,15 @@ public record RepositoryMethod(String name, TypeSignature returnType, List<Repos
         return parameters.stream().map(parameter -> parameter.type().displayName())
                 .collect(Collectors.joining(", ", name + "(", ")"));
     }
+
+    /**
+     * Returns the key that tells overloads apart: the name and the qualified erased parameter types, so that
+     * {@code lookup(java.util.Date)} and {@code lookup(java.sql.Date)} differ.
+     *
+     * @return the name and the qualified parameter types
+     */
+    public String contractKey() {
+        return parameters.stream().map(parameter -> parameter.type().type().name() + "[]".repeat(parameter.type().arrayDimensions()))
+                .collect(Collectors.joining(",", name + "(", ")"));
+    }
 }
