@@ -57,12 +57,28 @@
                     <execution>
                         <id>default-testCompile</id>
                         <configuration>
-                            <!-- Invalid on purpose: the runtime tests exercise how the handlers react to these repositories. Excluded files are
-                                 still compiled when the tests reference them, but the validation processor does not inspect them. -->
                             <testExcludes>
                                 <testExclude>org/eclipse/jnosql/mapping/core/entities/ComicBookRepository.java</testExclude>
                                 <testExclude>org/eclipse/jnosql/mapping/core/entities/People.java</testExclude>
                             </testExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- These fixtures are invalid on purpose: the runtime tests verify how the handlers reject them. They are compiled
+                             explicitly in WARN mode, so the processor still reports them, and every other test source stays in ERROR mode. -->
+                        <id>invalid-fixtures-testCompile</id>
+                        <phase>test-compile</phase>
+                        <goals>
+                            <goal>testCompile</goal>
+                        </goals>
+                        <configuration>
+                            <testIncludes>
+                                <testInclude>org/eclipse/jnosql/mapping/core/entities/ComicBookRepository.java</testInclude>
+                                <testInclude>org/eclipse/jnosql/mapping/core/entities/People.java</testInclude>
+                            </testIncludes>
+                            <compilerArgs>
+                                <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
+                            </compilerArgs>
                         </configuration>
                     </execution>
                     <execution>
