@@ -14,6 +14,7 @@
  */
 package org.eclipse.jnosql.mapping.semistructured.query;
 
+import jakarta.data.repository.Delete;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
 import org.eclipse.jnosql.mapping.semistructured.entities.Task;
@@ -28,6 +29,9 @@ public interface Tasks {
 
     List<Task> findAll();
 
-    void deleteByName(String name);
+    @Delete
+    void delete(Task task);
+
+    void deleteByActive(boolean active);
 
 }
