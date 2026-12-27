@@ -8,9 +8,12 @@ processor.
 * Java 21 or higher
 * It inspects compiler metadata only. It does not depend on the reflection mapping, JNoSQL Lite, CDI, database drivers
   or Jakarta Validation.
-* The validation is exclusively compile-time. It is not a dependency of Mapping Core and nothing runs at startup. The
-  processor needs explicit activation on Java 23 and later: put the artifact on the compiler processor
-  path (`annotationProcessorPaths` in Maven) and select the mode with `-Ajnosql.mapping.validation.mode`.
+* The validation is exclusively compile-time; nothing runs at startup or during persistence operations.
+* Mapping Core depends on this module, so the processor is available transitively to JNoSQL applications.
+* Java 21 `javac` discovers it from the classpath. Since Java 23, including Java 25, activate annotation processing in
+  the application build (`<proc>full</proc>` in `maven-compiler-plugin`), or declare the artifact on the processor path
+  (`annotationProcessorPaths` in Maven).
+* Select the mode with `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` (`ERROR` by default).
 
 The configuration, the rule reference, examples, limitations and migration advice are in the
 link:../../PERSISTENCE-VALIDATION.adoc[persistence validation guide].
