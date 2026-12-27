@@ -18,6 +18,7 @@ import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The mutually exclusive annotations that select the operation of a repository method, in precedence order.
@@ -53,5 +54,9 @@ enum OperationAnnotation {
 
     static List<OperationAnnotation> declaredOn(RepositoryMethod method) {
         return Arrays.stream(values()).filter(operation -> method.annotation(operation.annotation).isPresent()).toList();
+    }
+
+    static Optional<OperationAnnotation> effectiveOn(RepositoryMethod method) {
+        return declaredOn(method).stream().findFirst();
     }
 }
