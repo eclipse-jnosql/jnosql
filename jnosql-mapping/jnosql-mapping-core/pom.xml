@@ -53,6 +53,12 @@
         <plugins>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <!-- The runtime validation tests declare an invalid mapping on purpose. -->
+                        <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
+                    </compilerArgs>
+                </configuration>
                 <executions>
                     <execution>
                         <id>parameters-testCompile</id>
