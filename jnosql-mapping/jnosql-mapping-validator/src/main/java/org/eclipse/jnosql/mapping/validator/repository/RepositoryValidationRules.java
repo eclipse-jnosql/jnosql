@@ -59,6 +59,12 @@ public final class RepositoryValidationRules {
                 new ResultShapeRule(),
                 new IsConstraintRule(),
                 new TypedConstraintRule(),
-                new RestrictionEntityRule())));
+                new RestrictionEntityRule(),
+                new DerivedSyntaxRule(),
+                new DerivedUnknownAttributeRule(),
+                new DerivedUnknownOrderRule(),
+                new DerivedParameterCountRule(),
+                new DerivedOperandTypeRule(),
+                new DerivedOperationRule())));
     }
 }
