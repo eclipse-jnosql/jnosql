@@ -165,6 +165,7 @@ class DerivedQueryRulesTest {
     void shouldExcludeSpecialParameters() {
         assertThat(derived(method("findByName", PEOPLE, STRING, LIMIT, ORDER))).isEmpty();
         assertThat(derived(method("findByName", PEOPLE, STRING, TypeSignature.of(TypeDescriptor.of(LifecycleSignature.PAGE_REQUEST))))).isEmpty();
+        assertThat(derived(method("findByName", PEOPLE, STRING, TypeSignature.of(TypeDescriptor.of(LifecycleSignature.SORT)).arrayOf()))).isEmpty();
     }
 
     @Test
