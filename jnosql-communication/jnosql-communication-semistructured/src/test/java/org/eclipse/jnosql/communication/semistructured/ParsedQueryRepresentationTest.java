@@ -89,7 +89,7 @@ class ParsedQueryRepresentationTest {
     void shouldShowUnboundParameters() {
         var manager = Mockito.mock(DatabaseManager.class);
         var statement = new SelectQueryParser().prepare("FROM Product WHERE name = :name AND code = ?1", null, manager, observer);
-        assertThat(statement.select().orElseThrow().toString()).isEqualTo("FROM Product WHERE name = :name AND code = ?1");
+        assertThat(statement.select().orElseThrow()).hasToString("FROM Product WHERE name = :name AND code = ?1");
     }
 
     @Test
@@ -114,7 +114,7 @@ class ParsedQueryRepresentationTest {
         var captor = ArgumentCaptor.forClass(SelectQuery.class);
         Mockito.verify(manager).select(captor.capture());
         var query = captor.getValue();
-        assertThat(query.toString()).isEqualTo("FROM Product WHERE UPPER(name) = :secret");
+        assertThat(query).hasToString("FROM Product WHERE UPPER(name) = :secret");
         assertThat(query.condition().orElseThrow().rightOperand())
                 .isInstanceOf(CriteriaOperand.Constant.class);
         assertThat(((CriteriaOperand.Constant) query.condition().orElseThrow().rightOperand()).value().get())
