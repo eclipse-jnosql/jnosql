@@ -32,10 +32,13 @@ import java.util.stream.Collectors;
  * @param interfaceType whether the declaration is an interface
  * @param typeAnnotations the annotations of the referenced types the reader could resolve, by qualified type name; a type
  *                    that is absent could not be resolved
+ * @param hierarchy   the generic interfaces the repository inherits from, which the reader could resolve
+ * @param entities    the entity declarations of the referenced entities the reader could resolve, by qualified name
  */
 public record RepositoryDeclaration(String name, String provider, List<TypeSignature> interfaces,
                                     List<AnnotationDeclaration> annotations, List<RepositoryMethod> methods,
-                                    boolean interfaceType, Map<String, List<AnnotationDeclaration>> typeAnnotations) {
+                                    boolean interfaceType, Map<String, List<AnnotationDeclaration>> typeAnnotations,
+                                    List<InterfaceDeclaration> hierarchy, Map<String, EntityDeclaration> entities) {
 
     /**
      * Creates the declaration.
@@ -53,6 +56,8 @@ public record RepositoryDeclaration(String name, String provider, List<TypeSigna
         annotations = List.copyOf(Objects.requireNonNull(annotations, "annotations is required"));
         methods = List.copyOf(Objects.requireNonNull(methods, "methods is required"));
         Objects.requireNonNull(typeAnnotations, "typeAnnotations is required");
+        hierarchy = List.copyOf(Objects.requireNonNull(hierarchy, "hierarchy is required"));
+        entities = Map.copyOf(Objects.requireNonNull(entities, "entities is required"));
         typeAnnotations = typeAnnotations.entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
     }
