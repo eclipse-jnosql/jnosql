@@ -81,7 +81,7 @@ class RepositoryValidationRulesTest {
     void shouldRejectConflictingOperations() {
         var declaration = jnosql(abstractMethod("findByName", annotation(OperationAnnotation.FIND), annotation(OperationAnnotation.QUERY)),
                 RepositoryFixtures.operation("people", RepositoryFixtures.generic("java.util.List", RepositoryFixtures.PERSON), List.of(),
-                        annotation(OperationAnnotation.FIND), AnnotationDeclaration.of("jakarta.data.repository.OrderBy")));
+                        annotation(OperationAnnotation.FIND), new AnnotationDeclaration("jakarta.data.repository.OrderBy", java.util.Map.of("value", "name"))));
 
         var violations = RepositoryEngines.of(ValidationMode.ERROR).repository().validate(declaration).violations();
 
