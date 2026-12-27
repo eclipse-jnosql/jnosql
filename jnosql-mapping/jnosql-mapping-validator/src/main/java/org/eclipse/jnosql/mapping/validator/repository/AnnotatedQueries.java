@@ -30,7 +30,7 @@ import java.util.Optional;
 /**
  * Selects the methods annotated with a standard {@code @Query} and prepares what their rules share. A vendor query
  * annotation is never read with the standard grammar, because such a method is classified as a provider operation. The
- * text is parsed once per repository, and the entity is the one the text names or else the one the method infers.
+ * key-value commands are not read with it either. The text is parsed once per repository, and the entity is the one the text names or else the one the method infers.
  */
 final class AnnotatedQueries {
 
@@ -42,7 +42,7 @@ final class AnnotatedQueries {
         List<AnnotatedQuery> queries = new ArrayList<>();
         for (RepositoryMethod method : repository.methods()) {
             if (isStandardQuery(repository, method)) {
-                text(method).ifPresent(text -> queries.add(query(repository, method, entities, QueryStatementParser.parse(text))));
+                text(method).filter(text -> !KeyValueCommand.isCommand(text)).ifPresent(text -> queries.add(query(repository, method, entities, QueryStatementParser.parse(text))));
             }
         }
         return queries;
