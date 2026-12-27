@@ -38,4 +38,31 @@
         </dependency>
     </dependencies>
 
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <!-- Invalid on purpose: the converter and repository tests exercise the runtime behavior for these declarations (Person is both @Entity and a @MappedSuperclass of Actor and Director, embeddables with an @Id, repositories that do not match their entity). Excluded files are
+                                 still compiled when the tests reference them, but the validation processor does not inspect them. -->
+                            <testExcludes>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/entities/Person.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/entities/Program.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/entities/constructor/ProgramRecord.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/query/Tasks.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/ComicBookBookStore.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/ComicBookCustomRepository.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/ComicBookRepository.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/PhotoSocialMediaRepository.java</testExclude>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/VideoSocialMediaRepository.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
