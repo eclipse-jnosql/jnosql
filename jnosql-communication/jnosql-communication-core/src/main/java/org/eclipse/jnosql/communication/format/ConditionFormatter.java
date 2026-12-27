@@ -28,6 +28,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Formats a comparison between two operands.
+     *
      * @param left     the formatted left operand
      * @param operator the comparison condition
      * @param right    the formatted right operand
@@ -40,6 +42,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Formats a null check.
+     *
      * @param operand the formatted operand
      * @param negated whether the predicate is negated
      * @return {@code operand IS NULL} or {@code operand IS NOT NULL}
@@ -49,6 +53,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Formats a pattern match with an escape character.
+     *
      * @param operand the formatted operand
      * @param pattern the formatted pattern
      * @param escape  the formatted escape character
@@ -60,6 +66,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Formats a range check.
+     *
      * @param operand the formatted operand
      * @param lower   the formatted lower bound
      * @param upper   the formatted upper bound
@@ -71,6 +79,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Joins formatted conditions with a logical operator.
+     *
      * @param operator the {@link Condition#AND} or {@link Condition#OR} operator
      * @param operands the formatted conditions, in their original order
      * @return a grouped fragment joining the operands, each nested group being parenthesized
@@ -82,6 +92,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Negates a formatted condition.
+     *
      * @param operand the formatted condition to negate
      * @return {@code NOT} applied to the whole operand
      */
@@ -90,6 +102,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Reports a condition that has no readable representation.
+     *
      * @param operator the condition that cannot be represented
      * @return an explicit diagnostic, never a different supported operation
      */
@@ -98,6 +112,8 @@ public final class ConditionFormatter {
     }
 
     /**
+     * Marks the comparisons of a condition as case insensitive.
+     *
      * @param operand the formatted condition whose comparisons ignore case
      * @return the operand wrapped as {@code IGNORE_CASE(...)}
      */
