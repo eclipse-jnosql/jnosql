@@ -14,6 +14,8 @@
  */
 package org.eclipse.jnosql.mapping.semistructured.repository.entities;
 
+import jakarta.data.repository.By;
+import jakarta.data.repository.Find;
 import jakarta.data.repository.First;
 import jakarta.data.repository.OrderBy;
 import jakarta.data.repository.Repository;
@@ -26,14 +28,17 @@ public interface ComicBookCustomRepository {
 
     List<ComicBook> findByName(String name);
 
+    @Find
     @First(20)
-    List<ComicBook> findByName2(String name);
+    List<ComicBook> firstByName(@By("name") String name);
 
 
+    @Find
     @OrderBy(value = "name", descending = true)
     @OrderBy(value = "year")
-    List<ComicBook> findByName3(String name);
+    List<ComicBook> sortedByName(@By("name") String name);
 
+    @Find(ComicBook.class)
     @Select("name")
-    List<String> findByName4(String name);
+    List<String> namesByName(@By("name") String name);
 }
