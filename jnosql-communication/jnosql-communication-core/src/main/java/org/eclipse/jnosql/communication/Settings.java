@@ -184,11 +184,15 @@ public interface Settings {
     <T> T getOrDefault(Supplier<String> supplier, T defaultValue);
 
     /**
+     * Tells whether the settings are empty.
+     *
      * @return Returns true if this map contains no key-value mappings.
      */
     boolean isEmpty();
 
     /**
+     * Counts the settings.
+     *
      * @return Returns the number of key-value mappings in this map.
      */
     int size();
