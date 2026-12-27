@@ -77,11 +77,11 @@ public class Product {
 === Persistence Validation
 
 JNoSQL validates persistence declarations (entities, identifiers, constructors, attributes, converters, inheritance,
-embeddables and Jakarta Data repositories) when the mapped classes are discovered at startup. It is enabled by default for any application that
-depends on JNoSQL: no extra dependency, annotation processing or build configuration is required. An invalid mapping
-fails the startup in the default `ERROR` mode; set `jnosql.mapping.validation.mode` to `WARN` or `OFF` to change it.
-The same rules are also available as an optional annotation processor for earlier, compile-time feedback, which
-requires explicit activation on Java 23 and later. See the link:PERSISTENCE-VALIDATION.adoc[persistence validation guide] and its
+embeddables and Jakarta Data repositories) exclusively at compile time, with an optional annotation processor in
+`jnosql-mapping-validator`. Invalid declarations fail the build in the default `ERROR` mode; the compiler option
+`-Ajnosql.mapping.validation.mode` selects `WARN` or `OFF`. The processor needs explicit activation in the application's
+build on Java 23 and later. Nothing is validated additionally at startup, and the runtime checks that existed before
+are unchanged. See the link:PERSISTENCE-VALIDATION.adoc[persistence validation guide] and its
 link:PERSISTENCE-VALIDATION.adoc#_repository_validation[repository validation] section.
 
 === Template API
