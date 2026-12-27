@@ -77,4 +77,56 @@ class PersistenceValidationTest {
         Settings settings = Settings.builder().put(MODE, "LOUD").build();
         assertThatThrownBy(() -> PersistenceValidation.of(settings)).isInstanceOf(MappingException.class).hasMessageContaining(MODE);
     }
+
+    @Test
+    @DisplayName("should reject an invalid repository in ERROR mode")
+    void shouldRejectInvalidRepositoryInError() {
+        AtomicInteger calls = new AtomicInteger();
+        PersistenceValidation validation = new PersistenceValidation(ValidationMode.ERROR, classes -> List.of(), repositories -> {
+            calls.incrementAndGet();
+            return List.of(VIOLATION);
+        });
+        assertThatThrownBy(() -> validation.validateRepositories(() -> List.of(Object.class)))
+                .isInstanceOf(MappingException.class)
+                .hasMessageContaining("Invalid repository declaration")
+                .hasMessageContaining("[JNoSQL ID-002]")
+                .hasMessageContaining(MODE);
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("should only warn about an invalid repository in WARN mode")
+    void shouldWarnAboutRepository() {
+        PersistenceValidation validation = new PersistenceValidation(ValidationMode.WARN, classes -> List.of(), repositories -> List.of(VIOLATION));
+        assertThatCode(() -> validation.validateRepositories(() -> List.of(Object.class))).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("should not discover or validate repositories in OFF mode")
+    void shouldNotDiscoverWhenOff() {
+        AtomicInteger discovered = new AtomicInteger();
+        AtomicInteger validated = new AtomicInteger();
+        PersistenceValidation validation = new PersistenceValidation(ValidationMode.OFF, classes -> List.of(), repositories -> {
+            validated.incrementAndGet();
+            return List.of(VIOLATION);
+        });
+        validation.validateRepositories(() -> {
+            discovered.incrementAndGet();
+            return List.of();
+        });
+        assertThat(discovered).hasValue(0);
+        assertThat(validated).hasValue(0);
+    }
+
+    @Test
+    @DisplayName("should accept the repositories of a valid application and run once per call")
+    void shouldAcceptValidRepositories() {
+        AtomicInteger discovered = new AtomicInteger();
+        PersistenceValidation validation = PersistenceValidation.of(Settings.settings());
+        assertThatCode(() -> validation.validateRepositories(() -> {
+            discovered.incrementAndGet();
+            return List.of();
+        })).doesNotThrowAnyException();
+        assertThat(discovered).hasValue(1);
+    }
 }
