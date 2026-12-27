@@ -94,6 +94,18 @@ class RepositoryProcessorTest {
     }
 
     @Test
+    @DisplayName("Should report repository-level violations at the repository")
+    void shouldReportRepositoryLevelViolations() throws Exception {
+        Outcome outcome = ProcessorCompilation.compile(null, PERSON + """
+                @Repository interface Broken extends CrudRepository<Person, String> {
+                    @Find @OrderBy List<Person> blank();
+                }
+                """);
+
+        assertThat(outcome.errors()).isNotEmpty();
+    }
+
+    @Test
     @DisplayName("Should only warn in WARN mode and report nothing in OFF mode")
     void shouldHonorModes() throws Exception {
         Outcome warn = ProcessorCompilation.compile("WARN", INVALID);
