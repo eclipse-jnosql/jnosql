@@ -20,6 +20,8 @@ import org.eclipse.jnosql.mapping.validator.engine.RepositoryEngines;
 import org.eclipse.jnosql.mapping.validator.model.AnnotationDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.MethodKind;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
+import org.eclipse.jnosql.mapping.validator.model.RepositoryParameter;
 import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
 import org.junit.jupiter.api.DisplayName;
@@ -110,6 +112,19 @@ class RepositoryValidationRulesTest {
 
         assertThat(ids(byOperation)).containsExactly("REP-004");
         assertThat(ids(byReturnType)).containsExactly("REP-004");
+    }
+
+    @Test
+    @DisplayName("REP-004: Should not group inherited overloads whose parameter types only share a simple name")
+    void shouldTellOverloadsApart() {
+        var utilDate = TypeSignature.of(TypeDescriptor.of("java.util.Date"));
+        var sqlDate = TypeSignature.of(TypeDescriptor.of("java.sql.Date"));
+        var first = new RepositoryMethod("lookup", STRING, List.of(new RepositoryParameter("value", utilDate, List.of())),
+                List.of(annotation(OperationAnnotation.FIND)), MethodKind.ABSTRACT, "com.acme.A");
+        var second = new RepositoryMethod("lookup", STRING, List.of(new RepositoryParameter("value", sqlDate, List.of())),
+                List.of(annotation(OperationAnnotation.QUERY)), MethodKind.ABSTRACT, "com.acme.B");
+
+        assertThat(ids(jnosql(first, second))).doesNotContain("REP-004");
     }
 
     @Test
