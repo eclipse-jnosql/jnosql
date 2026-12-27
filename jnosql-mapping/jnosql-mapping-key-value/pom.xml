@@ -39,4 +39,24 @@
             <version>${project.version}</version>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <!-- Invalid on purpose: the proxy tests are driven by mocks and exercise repository methods that do not match the entity. Excluded files are
+                                 still compiled when the tests reference them, but the validation processor does not inspect them. -->
+                            <testExcludes>
+                                <testExclude>org/eclipse/jnosql/mapping/keyvalue/query/UserRepository.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
