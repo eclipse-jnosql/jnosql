@@ -40,10 +40,15 @@ file, but whether the compiler discovers it from the classpath depends on the co
 * An explicit processor path (`-processorpath`, or `annotationProcessorPaths` in Maven) activates the processor
   with the JDK that was tested here, in plain `javac` and in Maven.
 
-Only JDK 25 was available for verification. On Java 21, `javac` normally discovers processors from the classpath, so
-the transitive dependency can activate the validator by default; this was not verified here. Java 23 and newer
-require explicit activation, and the compiler defaults are not bypassed. Prefer the explicit processor path, which
-works on every version.
+On Java 21, `javac` discovers processors from the classpath, so the transitive dependency can activate the validator
+by default. Java 23 and newer require explicit activation, and the compiler defaults are not bypassed. The same code
+base can therefore be validated on one JDK and not on the other unless activation is explicit.
+This repository activates it explicitly (`<proc>full</proc>` in `jnosql-mapping`, with the validator module itself
+excluded because it registers a processor it has not built yet), so its own modules behave the same on both JDKs.
+Applications should do the same: prefer the explicit processor path, which works on every version.
+
+Validation is a compile-time check. Mapping Core does not invoke the validator at runtime, so without annotation
+processing an invalid mapping is not reported by this validator.
 
 === Maven
 
