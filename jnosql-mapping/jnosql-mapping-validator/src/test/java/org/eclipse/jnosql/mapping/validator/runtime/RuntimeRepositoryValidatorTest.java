@@ -60,6 +60,14 @@ class RuntimeRepositoryValidatorTest {
     }
 
     @Test
+    @DisplayName("Should validate attributes of an entity named by a class-valued @Find")
+    void shouldValidateClassValuedFind() {
+        List<ValidationViolation> violations = validator.validateRepositories(List.of(ClassValued.class));
+
+        assertThat(violations).extracting(ValidationViolation::ruleId).contains("MOD-001");
+    }
+
+    @Test
     @DisplayName("Should report modifier, derived and annotated query rules")
     void shouldReportInvalidRepositories() {
         List<ValidationViolation> violations = validator.validateRepositories(List.of(InvalidPeople.class));
@@ -130,6 +138,13 @@ class RuntimeRepositoryValidatorTest {
         @Find
         @OrderBy("missing")
         List<Person> lookup(String name);
+    }
+
+    @Repository
+    interface ClassValued {
+        @Find(Person.class)
+        @OrderBy("unknown")
+        List<Person> ordered();
     }
 
     @Repository
