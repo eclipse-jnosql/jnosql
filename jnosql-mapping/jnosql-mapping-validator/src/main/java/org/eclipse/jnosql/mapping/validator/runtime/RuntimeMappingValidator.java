@@ -17,6 +17,7 @@ package org.eclipse.jnosql.mapping.validator.runtime;
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
 import org.eclipse.jnosql.mapping.validator.diagnostic.ValidationViolation;
 import org.eclipse.jnosql.mapping.validator.engine.MappingEngines;
+import org.eclipse.jnosql.mapping.validator.engine.RepositoryEngines;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
@@ -43,11 +44,14 @@ public final class RuntimeMappingValidator {
 
     private final ValidationMode mode;
     private final MappingEngines engines;
+    private final RepositoryEngines repositoryEngines;
     private final ClassDeclarationReader reader = new ClassDeclarationReader();
+    private final RepositoryClassReader repositoryReader = new RepositoryClassReader();
 
     private RuntimeMappingValidator(ValidationMode mode) {
         this.mode = mode;
         this.engines = mode.isEnabled() ? MappingEngines.of(mode) : null;
+        this.repositoryEngines = mode.isEnabled() ? RepositoryEngines.of(mode) : null;
     }
 
     /**
@@ -90,6 +94,25 @@ public final class RuntimeMappingValidator {
                 .forEach(owner -> violations.addAll(engines.embedding().validate(new EmbeddingContext(owner, known)).violations()));
         violations.addAll(engines.inheritance().validate(new InheritanceCatalog(new ArrayList<>(nodes.values()), known))
                 .violations());
+        return List.copyOf(violations);
+    }
+
+    /**
+     * Validates the repository interfaces with the rules the annotation processor uses. With
+     * {@link ValidationMode#OFF} nothing is read from the repositories.
+     *
+     * @param repositories the repository interfaces to validate
+     * @return the violations, ordered and without duplicates; empty when the repositories are valid
+     * @throws NullPointerException when {@code repositories} is {@code null}
+     */
+    public List<ValidationViolation> validateRepositories(Collection<Class<?>> repositories) {
+        Objects.requireNonNull(repositories, "repositories is required");
+        if (!mode.isEnabled()) {
+            return List.of();
+        }
+        Set<ValidationViolation> violations = new TreeSet<>();
+        repositories.forEach(repository -> violations.addAll(repositoryEngines.repository()
+                .validate(repositoryReader.read(repository)).violations()));
         return List.copyOf(violations);
     }
 

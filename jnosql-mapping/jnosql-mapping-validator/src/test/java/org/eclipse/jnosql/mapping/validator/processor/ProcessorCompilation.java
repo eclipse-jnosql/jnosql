@@ -64,20 +64,56 @@ final class ProcessorCompilation {
         }
     }
 
+    private static final String PREFIX = "package app; import jakarta.nosql.*; import jakarta.data.repository.*; import jakarta.data.page.*; "
+            + "import jakarta.data.*; import java.util.*; import java.math.*; ";
+
     private ProcessorCompilation() {
     }
 
     static Outcome compile(String mode, String code, Processor... others) throws Exception {
+        return compile(mode, code, null, others);
+    }
+
+    /**
+     * Compiles the code of another module first, without validation, and validates the code that references it with
+     * the classes of that module on the classpath only, as an application would see a dependency.
+     */
+    static Outcome compileAgainst(String mode, String dependencyType, String dependency, String code) throws Exception {
+        Path classes = Files.createTempDirectory("jnosql-dependency");
+        try {
+            DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+            boolean compiled = ToolProvider.getSystemJavaCompiler().getTask(null, null, diagnostics,
+                    List.of("-proc:none", "-classpath", classpath(null), "-d", classes.toString()), null,
+                    List.of(new Source("dependency." + dependencyType, PREFIX.replace("package app;", "package dependency;") + dependency))).call();
+            if (!compiled) {
+                throw new IllegalStateException("The dependency does not compile: " + messages(diagnostics, Diagnostic.Kind.ERROR));
+            }
+            return compile(mode, code, classes);
+        } finally {
+            deleteRecursively(classes);
+        }
+    }
+
+    private static String classpath(Path extra) throws Exception {
+        List<String> entries = new ArrayList<>();
+        entries.add(new File(Entity.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath());
+        entries.add(new File(jakarta.data.repository.Repository.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath());
+        if (extra != null) {
+            entries.add(extra.toString());
+        }
+        return String.join(File.pathSeparator, entries);
+    }
+
+    private static Outcome compile(String mode, String code, Path dependency, Processor... others) throws Exception {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-        String classpath = new File(Entity.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-                .getPath();
+        String classpath = classpath(dependency);
         Path generated = Files.createTempDirectory("jnosql-validator");
         List<String> options = new ArrayList<>(List.of("-proc:only", "-classpath", classpath, "-s",
                 generated.toString()));
         if (mode != null) {
             options.add("-Ajnosql.mapping.validation.mode=" + mode);
         }
-        String source = "package app; import jakarta.nosql.*; import java.util.*; import java.math.*; " + code;
+        String source = PREFIX + code;
         JavaCompiler.CompilationTask task = ToolProvider.getSystemJavaCompiler().getTask(null, null, diagnostics,
                 options, null, List.of(new Source("app.Declarations", source)));
         List<Processor> processors = new ArrayList<>(List.of(others));

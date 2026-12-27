@@ -27,6 +27,7 @@ import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -53,6 +54,16 @@ final class DiagnosticReporter {
                 + "|" + violation.message()))
                 .forEach(violation -> messager.printMessage(kind, violation.message(),
                         locate(type, violation.member()).orElse(type)));
+    }
+
+    void report(TypeElement type, Collection<ValidationViolation> violations, Map<String, ExecutableElement> members) {
+        violations.stream().filter(violation -> reported.add(violation.subject() + "|" + violation.member()
+                + "|" + violation.message()))
+                .forEach(violation -> messager.printMessage(kind, violation.message(), declaring(type, violation.member(), members)));
+    }
+
+    private static Element declaring(TypeElement type, String member, Map<String, ExecutableElement> members) {
+        return member == null || !members.containsKey(member) ? type : members.get(member);
     }
 
     private static Optional<Element> locate(TypeElement type, String member) {
