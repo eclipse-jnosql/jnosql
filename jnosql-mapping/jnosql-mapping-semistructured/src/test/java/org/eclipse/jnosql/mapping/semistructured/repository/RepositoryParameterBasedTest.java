@@ -117,7 +117,7 @@ public class RepositoryParameterBasedTest extends AbstractRepositoryTest {
         Mockito.when(template.select(Mockito.any(SelectQuery.class)))
                 .thenReturn(Stream.of(comicBook));
 
-        var result = bookStore.findAge(35);
+        var result = bookStore.findYearAfter(35);
         Mockito.verify(template).select(selectQueryCaptor.capture());
         Assertions.assertThat(result).isNotNull().containsExactly(comicBook);
 
@@ -130,7 +130,7 @@ public class RepositoryParameterBasedTest extends AbstractRepositoryTest {
             CriteriaCondition criteriaCondition = selectQuery.condition().orElseThrow();
             soft.assertThat(criteriaCondition.element().get()).isEqualTo(35);
             soft.assertThat(criteriaCondition.condition()).isEqualTo(Condition.GREATER_THAN);
-            soft.assertThat(criteriaCondition.element().name()).isEqualTo("age");
+            soft.assertThat(criteriaCondition.element().name()).isEqualTo("year");
         });
     }
 
