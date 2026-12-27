@@ -163,6 +163,16 @@ class BuiltInRepositoryRulesTest {
     }
 
     @Test
+    @DisplayName("BIR-004: Should treat an overload with other parameter types as a new operation")
+    void shouldAllowOverloads() {
+        var byName = operation("findById", PERSON, List.of(STRING), annotation(OperationAnnotation.FIND));
+        var byKey = operation("findById", PERSON, List.of(LONG), annotation(OperationAnnotation.FIND));
+
+        assertThat(ids(declared(crud(PERSON, LONG), List.of(), ENTITIES, byName))).doesNotContain("BIR-004");
+        assertThat(ids(declared(crud(PERSON, LONG), List.of(), ENTITIES, byKey))).contains("BIR-004");
+    }
+
+    @Test
     @DisplayName("Should not validate foreign providers and should honor the validation modes")
     void shouldHonorOwnershipAndModes() {
         var foreign = new RepositoryDeclaration(RepositoryFixtures.REPOSITORY_NAME, "mongodb", crud(PERSON, STRING),
