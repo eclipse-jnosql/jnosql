@@ -36,6 +36,13 @@ public final class RepositoryValidationRules {
         return List.of(new JNoSQLOwnedRules(List.of(new UnsupportedRepositoryDeclarationRule(),
                 new ConflictingOperationAnnotationsRule(),
                 new UnsupportedAbstractMethodRule(),
-                new ConflictingInheritedContractsRule())));
+                new ConflictingInheritedContractsRule(),
+                new BuiltInEntityArgumentRule(),
+                new BuiltInIdentifierRule(),
+                new ConflictingBuiltInInheritanceRule(),
+                new BuiltInOverrideRule(),
+                new MissingPrimaryEntityRule(),
+                new InvalidMethodEntityRule(),
+                new UnresolvedInheritedContractRule())));
     }
 }
