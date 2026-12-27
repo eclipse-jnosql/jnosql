@@ -200,7 +200,7 @@ class DynamicSelectQueryBuilderTest {
     @DisplayName("Should include first annotation")
     void shouldIncludeFirstAnnotation() {
         var query = select().from(ComicBook.class.getSimpleName()).build();
-        var method = repositoryMetadata.find(new NameKey("findByName2")).orElseThrow();
+        var method = repositoryMetadata.find(new NameKey("firstByName")).orElseThrow();
         var parameters = new Object[]{};
         var context = new RepositoryInvocationContext(method, repositoryMetadata, entityMetadata, template, parameters);
 
@@ -278,7 +278,7 @@ class DynamicSelectQueryBuilderTest {
     @DisplayName("Should add order by annotation")
     void shouldAddOrderByAnnotation() {
         var query = select().from(ComicBook.class.getSimpleName()).build();
-        var method = repositoryMetadata.find(new NameKey("findByName3")).orElseThrow();
+        var method = repositoryMetadata.find(new NameKey("sortedByName")).orElseThrow();
 
         var parameters = new Object[]{};
         var context = new RepositoryInvocationContext(method, repositoryMetadata, entityMetadata, template, parameters);
@@ -297,7 +297,7 @@ class DynamicSelectQueryBuilderTest {
     @DisplayName("Should add order by annotation combined with sort parameter")
     void shouldAddOrderByAnnotationCombinedWithSortParameter() {
         var query = select().from(ComicBook.class.getSimpleName()).build();
-        var method = repositoryMetadata.find(new NameKey("findByName3")).orElseThrow();
+        var method = repositoryMetadata.find(new NameKey("sortedByName")).orElseThrow();
 
         var parameters = new Object[]{Sort.asc("id")};
         var context = new RepositoryInvocationContext(method, repositoryMetadata, entityMetadata, template, parameters);
@@ -317,7 +317,7 @@ class DynamicSelectQueryBuilderTest {
     @DisplayName("Should select field by select annotation")
     void shouldSelectFieldBySelectAnnotation() {
         var query = select().from(ComicBook.class.getSimpleName()).build();
-        var method = repositoryMetadata.find(new NameKey("findByName4")).orElseThrow();
+        var method = repositoryMetadata.find(new NameKey("namesByName")).orElseThrow();
 
         var parameters = new Object[]{};
         var context = new RepositoryInvocationContext(method, repositoryMetadata, entityMetadata, template, parameters);
