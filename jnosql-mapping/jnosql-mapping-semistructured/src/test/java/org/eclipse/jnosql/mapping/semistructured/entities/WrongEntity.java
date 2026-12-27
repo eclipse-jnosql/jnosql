@@ -14,12 +14,8 @@
  */
 package org.eclipse.jnosql.mapping.semistructured.entities;
 
-import jakarta.nosql.Column;
 import jakarta.nosql.Entity;
 
 @Entity
 public class WrongEntity {
-
-    @Column
-    private String name;
 }
