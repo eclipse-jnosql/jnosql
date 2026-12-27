@@ -74,6 +74,14 @@ public final class RepositoryValidationRules {
                 new QueryTypeRule(),
                 new QueryMutationReturnRule(),
                 new QuerySelectionRule(),
-                new QueryParamRule())));
+                new QueryParamRule(),
+                new OrderAttributeRule(),
+                new ModifierOperationRule(),
+                new LimitRule(),
+                new SelectionAttributeRule(),
+                new SelectionPlacementRule(),
+                new SpecialConflictRule(),
+                new SpecialPlacementRule(),
+                new RestrictionDeclarationRule())));
     }
 }
