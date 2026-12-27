@@ -78,17 +78,6 @@
                     <!-- Activates classpath processors, such as the persistence validator, on every JDK. -->
                     <proc>full</proc>
                 </configuration>
-                <executions>
-                    <execution>
-                        <id>default-testCompile</id>
-                        <configuration>
-                            <compilerArgs>
-                                <!-- Test fixtures declare invalid mappings and repositories on purpose; production code stays in ERROR mode. -->
-                                <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
-                            </compilerArgs>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
