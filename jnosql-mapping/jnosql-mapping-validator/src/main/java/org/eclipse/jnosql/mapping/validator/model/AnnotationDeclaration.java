@@ -25,10 +25,11 @@ import java.util.TreeMap;
  * An annotation on a declaration, reduced to its qualified name and the values written explicitly, each rendered as
  * text. Internal implementation; not part of the supported API.
  *
- * @param name   the fully qualified annotation name
- * @param values the explicitly written element values by element name, in a deterministic order
+ * @param name          the fully qualified annotation name
+ * @param values        the explicitly written element values by element name, in a deterministic order
+ * @param providerQuery whether the annotation is itself marked as a provider-specific query annotation
  */
-public record AnnotationDeclaration(String name, Map<String, String> values) {
+public record AnnotationDeclaration(String name, Map<String, String> values, boolean providerQuery) {
 
     /**
      * Creates the annotation.
@@ -38,6 +39,17 @@ public record AnnotationDeclaration(String name, Map<String, String> values) {
     public AnnotationDeclaration {
         Objects.requireNonNull(name, "name is required");
         values = Collections.unmodifiableMap(new TreeMap<>(Objects.requireNonNull(values, "values is required")));
+    }
+
+    /**
+     * Creates an annotation that is not a provider-specific query annotation.
+     *
+     * @param name   the fully qualified annotation name
+     * @param values the explicitly written element values by element name
+     * @throws NullPointerException when an argument is {@code null}
+     */
+    public AnnotationDeclaration(String name, Map<String, String> values) {
+        this(name, values, false);
     }
 
     /**
