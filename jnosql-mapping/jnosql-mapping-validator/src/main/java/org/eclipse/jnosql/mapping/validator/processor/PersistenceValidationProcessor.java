@@ -17,6 +17,7 @@ package org.eclipse.jnosql.mapping.validator.processor;
 import org.eclipse.jnosql.mapping.validator.config.ValidationConfigurationException;
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
 import org.eclipse.jnosql.mapping.validator.engine.MappingEngines;
+import org.eclipse.jnosql.mapping.validator.engine.RepositoryEngines;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
@@ -43,7 +44,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Validates Jakarta NoSQL persistence declarations while the application is compiled.
+ * Validates Jakarta NoSQL persistence declarations and the Jakarta Data repositories while the application is compiled.
  * <p>
  * The processor is independent of reflection mapping and of JNoSQL Lite, only observes the compilation
  * (it never claims the annotations, so other processors still receive them) and reports through the compiler
@@ -53,15 +54,18 @@ import java.util.TreeSet;
  */
 @SupportedAnnotationTypes({"jakarta.nosql.Entity", "jakarta.nosql.MappedSuperclass", "jakarta.nosql.Convert",
         "jakarta.nosql.Converter", "jakarta.nosql.Inheritance", "jakarta.nosql.Embeddable", "jakarta.nosql.DiscriminatorValue",
-        "jakarta.nosql.DiscriminatorColumn"})
+        "jakarta.nosql.DiscriminatorColumn", "jakarta.data.repository.Repository"})
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
+
+    private static final String REPOSITORY = "jakarta.data.repository.Repository";
 
     private MappingEngines engines;
     private InheritanceNodeReader nodeReader;
     private DiagnosticReporter reporter;
     private EntityDeclarationReader entityReader;
     private ConverterReader converterReader;
+    private RepositoryValidation repositoryValidation;
     private Annotations annotations;
     private final Map<String, ConverterDeclaration> autoApplied = new TreeMap<>();
     private final Map<String, TypeElement> converterElements = new TreeMap<>();
@@ -84,6 +88,9 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 this.converterReader = new ConverterReader(environment.getTypeUtils(), annotations, descriptors);
                 this.entityReader = new EntityDeclarationReader(environment.getTypeUtils(), annotations,
                         descriptors, converterReader);
+                this.repositoryValidation = new RepositoryValidation(environment.getElementUtils(), RepositoryEngines.of(mode),
+                        new RepositoryDeclarationReader(environment.getElementUtils(), descriptors,
+                                new DeclaredAnnotations(environment.getTypeUtils()), entityReader), reporter);
             }
         } catch (ValidationConfigurationException exception) {
             environment.getMessager().printMessage(Diagnostic.Kind.ERROR,
@@ -103,10 +110,15 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         }
         Set<TypeElement> entities = new TreeSet<>(Comparator.comparing(type -> type.getQualifiedName().toString()));
         Map<String, TypeElement> converters = new TreeMap<>();
+        List<TypeElement> repositories = new ArrayList<>();
         for (TypeElement annotation : supported) {
             String name = annotation.getQualifiedName().toString();
             for (Element element : round.getElementsAnnotatedWith(annotation)) {
-                collect(name, element, entities, converters);
+                if (REPOSITORY.equals(name) && element instanceof TypeElement type) {
+                    repositories.add(type);
+                } else {
+                    collect(name, element, entities, converters);
+                }
             }
         }
         deferred.stream().map(name -> processingEnv.getElementUtils().getTypeElement(name))
@@ -116,6 +128,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         validateCatalog();
         validateEmbeddings();
         validateHierarchies();
+        repositoryValidation.validate(repositories);
         return false;
     }
 
