@@ -45,6 +45,8 @@ public final class ScalarExpressionFormatter {
     }
 
     /**
+     * Formats a function or scalar operation.
+     *
      * @param name     the function or scalar operation name
      * @param operands the formatted operands
      * @return the readable expression, for example {@code price * quantity} or {@code UPPER(name)}
