@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Reports methods whose declared entity source is established to be invalid or contradictory. Unresolved sources are
- * deferred, and a repository may legitimately target several entities.
+ * Reports methods whose declared entity source is established to be invalid or contradictory. Lifecycle operations are
+ * left to the lifecycle rules. Unresolved sources are deferred, and a repository may legitimately target several entities.
  */
 final class InvalidMethodEntityRule implements ValidationRule<RepositoryDeclaration> {
 
@@ -34,6 +34,7 @@ final class InvalidMethodEntityRule implements ValidationRule<RepositoryDeclarat
     public List<ValidationViolation> validate(RepositoryDeclaration repository) {
         RepositoryEntities entities = RepositoryEntities.of(repository);
         return repository.methods().stream()
+                .filter(method -> RepositoryMethodClassifier.classify(repository, method) != RepositoryMethodKind.LIFECYCLE)
                 .map(method -> violation(repository, method, entities.of(method, Optional.empty())))
                 .flatMap(Optional::stream)
                 .toList();
