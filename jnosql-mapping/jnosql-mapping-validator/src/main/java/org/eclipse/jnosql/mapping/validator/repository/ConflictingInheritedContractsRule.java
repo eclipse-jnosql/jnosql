@@ -37,7 +37,7 @@ final class ConflictingInheritedContractsRule implements ValidationRule<Reposito
     public List<ValidationViolation> validate(RepositoryDeclaration repository) {
         Map<String, List<RepositoryMethod>> bySignature = repository.methods().stream()
                 .filter(method -> method.kind() == MethodKind.ABSTRACT)
-                .collect(Collectors.groupingBy(RepositoryMethod::signature));
+                .collect(Collectors.groupingBy(RepositoryMethod::contractKey));
         return bySignature.values().stream()
                 .filter(methods -> methods.stream().noneMatch(method -> method.declaringType().equals(repository.name())))
                 .filter(ConflictingInheritedContractsRule::conflicting)
