@@ -19,8 +19,8 @@ import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
 import java.util.Optional;
 
 /**
- * Reports a parameter-based {@code @Delete}, one without entity parameters, that returns anything but {@code void},
- * {@code int} or {@code long}. A deletion without parameters is valid and deletes every entity.
+ * Reports a parameter-based {@code @Delete}, one without entity parameters, that returns anything but {@code void}, the only
+ * result the deletion runtime supports. A deletion without parameters is valid and deletes every entity.
  */
 final class ParameterDeletionReturnRule extends OperationSignatureRule {
 
@@ -33,10 +33,10 @@ final class ParameterDeletionReturnRule extends OperationSignatureRule {
     @Override
     Optional<Finding> inspect(LifecycleSignature signature, RepositoryMethod method, OperationAnnotation operation) {
         if (signature.deletion() != LifecycleSignature.Deletion.PARAMETER_BASED
-                || signature.isDeletionResult() != LifecycleSignature.Compatibility.INCOMPATIBLE) {
+                || signature.returnsVoidResult() != LifecycleSignature.Compatibility.INCOMPATIBLE) {
             return Optional.empty();
         }
-        return Optional.of(new Finding("returns " + signature.returnType().displayName() + ", but deleting by conditions requires void, int or long",
-                "Return void, or int or long to report the number of deleted entities."));
+        return Optional.of(new Finding("returns " + signature.returnType().displayName() + ", but deleting by conditions requires void",
+                "Declare the method as void."));
     }
 }
