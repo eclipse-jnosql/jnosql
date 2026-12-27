@@ -38,21 +38,29 @@ import java.util.Optional;
 public interface FunctionSignature {
 
     /**
+     * Returns the function name.
+     *
      * @return the function name, upper case
      */
     String name();
 
     /**
+     * Returns the expected argument types.
+     *
      * @return the expected argument types, in order; its size is the argument count
      */
     List<ArgumentType> parameters();
 
     /**
+     * Returns the result type.
+     *
      * @return the result type
      */
     ResultType result();
 
     /**
+     * Tells whether a null argument makes the application null.
+     *
      * @return {@code true} when a null argument makes the whole application null; always {@code true} for
      * the standard functions
      */
