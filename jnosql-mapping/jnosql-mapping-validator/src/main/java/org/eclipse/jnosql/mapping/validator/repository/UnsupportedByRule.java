@@ -27,7 +27,7 @@ import java.util.Set;
 /**
  * {@code AUT-004}: {@code @By} on a parameter or operation that does not bind conditions: a special parameter, or a
  * method whose operation is an insert, update, save, lifecycle deletion or explicit query. Methods without an operation
- * annotation are not judged.
+ * annotation and the methods of the built-in repository interfaces are not judged.
  */
 final class UnsupportedByRule implements ValidationRule<RepositoryDeclaration> {
 
@@ -40,6 +40,7 @@ final class UnsupportedByRule implements ValidationRule<RepositoryDeclaration> {
     public List<ValidationViolation> validate(RepositoryDeclaration repository) {
         RepositoryEntities entities = RepositoryEntities.of(repository);
         return repository.methods().stream()
+                .filter(method -> !GenericHierarchy.BUILT_IN_INTERFACES.contains(method.declaringType()))
                 .flatMap(method -> method.parameters().stream()
                         .filter(parameter -> parameter.annotation(JakartaConstraints.BY).isPresent())
                         .map(parameter -> reason(entities, method, parameter)
