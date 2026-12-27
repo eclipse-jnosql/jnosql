@@ -119,6 +119,14 @@ class QueryRulesTest {
     }
 
     @Test
+    @DisplayName("Should leave key-value commands to the key-value database")
+    void shouldAcceptKeyValueCommands() {
+        assertThat(ids("get @id", PEOPLE, param("id", STRING, "id"))).isEmpty();
+        assertThat(ids("GET \"12\"", PEOPLE)).isEmpty();
+        assertThat(ids("getName", PEOPLE)).containsExactly("QRY-001");
+    }
+
+    @Test
     @DisplayName("Should report QRY-002 only when the queried entity is established as unknown")
     void shouldReportEntity() {
         assertThat(ids("DELETE FROM Missing WHERE name = ?1", VOID, param("name", STRING, null))).doesNotContain("QRY-001");
