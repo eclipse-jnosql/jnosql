@@ -43,6 +43,14 @@ public final class RepositoryValidationRules {
                 new BuiltInOverrideRule(),
                 new MissingPrimaryEntityRule(),
                 new InvalidMethodEntityRule(),
-                new UnresolvedInheritedContractRule())));
+                new UnresolvedInheritedContractRule(),
+                new LifecycleParameterCountRule(),
+                new LifecycleEntityParameterRule(),
+                new LifecycleReturnTypeRule(),
+                UnsupportedModifiersRule.forLifecycle(),
+                new LifecycleDeletionShapeRule(),
+                new LifecycleDeletionReturnRule(),
+                new ParameterDeletionReturnRule(),
+                UnsupportedModifiersRule.forDeletion())));
     }
 }
