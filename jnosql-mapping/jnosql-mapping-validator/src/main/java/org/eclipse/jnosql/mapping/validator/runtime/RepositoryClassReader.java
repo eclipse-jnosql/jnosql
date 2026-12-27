@@ -108,7 +108,21 @@ final class RepositoryClassReader {
         return candidate != method && candidate.getName().equals(method.getName())
                 && candidate.getParameterCount() == method.getParameterCount()
                 && candidate.getDeclaringClass() != method.getDeclaringClass()
-                && method.getDeclaringClass().isAssignableFrom(candidate.getDeclaringClass());
+                && method.getDeclaringClass().isAssignableFrom(candidate.getDeclaringClass())
+                && sameParameters(candidate, method);
+    }
+
+    private static boolean sameParameters(Method candidate, Method method) {
+        Class<?>[] candidates = candidate.getParameterTypes();
+        Class<?>[] declared = method.getParameterTypes();
+        java.lang.reflect.Type[] generic = method.getGenericParameterTypes();
+        for (int index = 0; index < declared.length; index++) {
+            boolean variable = generic[index] instanceof java.lang.reflect.TypeVariable<?>;
+            if (!(variable ? declared[index].isAssignableFrom(candidates[index]) : declared[index].equals(candidates[index]))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private RepositoryMethod method(Method method) {
