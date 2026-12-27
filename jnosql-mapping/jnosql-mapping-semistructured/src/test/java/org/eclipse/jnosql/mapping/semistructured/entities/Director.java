@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Objects;
 
 @Entity
-public final class Director extends Person {
+public final class Director extends BasePerson {
 
     @Column
     private Movie movie;
