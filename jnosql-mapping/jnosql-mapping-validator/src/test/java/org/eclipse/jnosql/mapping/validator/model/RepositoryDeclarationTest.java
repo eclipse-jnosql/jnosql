@@ -46,7 +46,7 @@ class RepositoryDeclarationTest {
     @DisplayName("Should describe a repository with its interfaces, annotations and methods")
     void shouldDescribeRepository() {
         var repository = new RepositoryDeclaration("com.acme.PersonRepository", "mongodb", List.of(CRUD),
-                List.of(new AnnotationDeclaration(REPOSITORY, Map.of("provider", "mongodb"))), List.of(findPeople()), true, Map.of());
+                List.of(new AnnotationDeclaration(REPOSITORY, Map.of("provider", "mongodb"))), List.of(findPeople()), true, Map.of(), List.of(), Map.of());
 
         assertThat(repository.simpleName()).isEqualTo("PersonRepository");
         assertThat(repository.hasProvider()).isTrue();
@@ -59,7 +59,7 @@ class RepositoryDeclarationTest {
     @Test
     @DisplayName("Should accept a repository that does not select a provider")
     void shouldAcceptAnyProvider() {
-        var repository = new RepositoryDeclaration("com.acme.PersonRepository", "", List.of(), List.of(), List.of(), true, Map.of());
+        var repository = new RepositoryDeclaration("com.acme.PersonRepository", "", List.of(), List.of(), List.of(), true, Map.of(), List.of(), Map.of());
 
         assertThat(repository.hasProvider()).isFalse();
     }
@@ -103,12 +103,12 @@ class RepositoryDeclarationTest {
     @DisplayName("Should copy collections and reject invalid declarations")
     void shouldBeImmutableAndValidated() {
         var methods = new java.util.ArrayList<>(List.of(findPeople()));
-        var repository = new RepositoryDeclaration("com.acme.PersonRepository", "", List.of(), List.of(), methods, true, Map.of());
+        var repository = new RepositoryDeclaration("com.acme.PersonRepository", "", List.of(), List.of(), methods, true, Map.of(), List.of(), Map.of());
         methods.clear();
 
         assertThat(repository.methods()).hasSize(1);
         assertThatThrownBy(() -> repository.methods().clear()).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> new RepositoryDeclaration(" ", "", List.of(), List.of(), List.of(), true, Map.of()))
+        assertThatThrownBy(() -> new RepositoryDeclaration(" ", "", List.of(), List.of(), List.of(), true, Map.of(), List.of(), Map.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new RepositoryMethod("", PEOPLE, List.of(), List.of(), MethodKind.ABSTRACT, "x"))
                 .isInstanceOf(IllegalArgumentException.class);
