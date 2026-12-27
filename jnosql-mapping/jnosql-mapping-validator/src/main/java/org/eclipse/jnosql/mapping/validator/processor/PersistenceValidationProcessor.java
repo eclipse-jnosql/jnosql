@@ -14,17 +14,9 @@
  */
 package org.eclipse.jnosql.mapping.validator.processor;
 
-import org.eclipse.jnosql.mapping.validator.attribute.AttributeValidationRules;
 import org.eclipse.jnosql.mapping.validator.config.ValidationConfigurationException;
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
-import org.eclipse.jnosql.mapping.validator.constructor.ConstructorValidationRules;
-import org.eclipse.jnosql.mapping.validator.converter.ConverterValidationRules;
-import org.eclipse.jnosql.mapping.validator.engine.ValidationEngine;
-import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
-import org.eclipse.jnosql.mapping.validator.embeddable.EmbeddableValidationRules;
-import org.eclipse.jnosql.mapping.validator.entity.EntityValidationRules;
-import org.eclipse.jnosql.mapping.validator.identifier.IdentifierValidationRules;
-import org.eclipse.jnosql.mapping.validator.inheritance.InheritanceValidationRules;
+import org.eclipse.jnosql.mapping.validator.engine.MappingEngines;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
@@ -65,11 +57,7 @@ import java.util.TreeSet;
 @SupportedOptions(ValidationMode.PROPERTY)
 public final class PersistenceValidationProcessor extends AbstractProcessor {
 
-    private ValidationEngine<EntityDeclaration> entityEngine;
-    private ValidationEngine<ConverterDeclaration> converterEngine;
-    private ValidationEngine<ConverterCatalog> catalogEngine;
-    private ValidationEngine<InheritanceCatalog> inheritanceEngine;
-    private ValidationEngine<EmbeddingContext> embeddingEngine;
+    private MappingEngines engines;
     private InheritanceNodeReader nodeReader;
     private DiagnosticReporter reporter;
     private EntityDeclarationReader entityReader;
@@ -88,11 +76,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         try {
             ValidationMode mode = ValidationMode.resolve(environment.getOptions().get(ValidationMode.PROPERTY));
             if (mode.isEnabled()) {
-                this.entityEngine = ValidationEngine.of(mode, entityRules());
-                this.converterEngine = ValidationEngine.of(mode, ConverterValidationRules.declarationRules());
-                this.catalogEngine = ValidationEngine.of(mode, ConverterValidationRules.catalogRules());
-                this.inheritanceEngine = ValidationEngine.of(mode, InheritanceValidationRules.rules());
-                this.embeddingEngine = ValidationEngine.of(mode, EmbeddableValidationRules.contextRules());
+                this.engines = MappingEngines.of(mode);
                 this.reporter = new DiagnosticReporter(environment.getMessager(), mode);
                 this.annotations = new Annotations(environment.getElementUtils());
                 TypeDescriptors descriptors = new TypeDescriptors(environment.getTypeUtils());
@@ -114,7 +98,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
 
     @Override
     public boolean process(Set<? extends TypeElement> supported, RoundEnvironment round) {
-        if (entityEngine == null) {
+        if (engines == null) {
             return false;
         }
         Set<TypeElement> entities = new TreeSet<>(Comparator.comparing(type -> type.getQualifiedName().toString()));
@@ -162,7 +146,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         }
         register(type);
         nodeReader.superclass(type).ifPresent(this::register);
-        reporter.report(type, entityEngine.validate(declaration).violations());
+        reporter.report(type, engines.entity().validate(declaration).violations());
         discoverEmbeddables(type);
     }
 
@@ -180,7 +164,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private void validateEmbeddings() {
         List<EntityDeclaration> known = new ArrayList<>(declarations.values());
         known.stream().filter(EntityDeclaration::hasAttributeMapping)
-                .forEach(owner -> embeddingEngine.validate(new EmbeddingContext(owner, known)).violations()
+                .forEach(owner -> engines.embedding().validate(new EmbeddingContext(owner, known)).violations()
                         .forEach(violation -> reporter.report(typeElements.get(violation.subject()),
                                 List.of(violation))));
     }
@@ -194,7 +178,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private void validateHierarchies() {
         InheritanceCatalog catalog = new InheritanceCatalog(new ArrayList<>(nodes.values()),
                 new ArrayList<>(declarations.values()));
-        inheritanceEngine.validate(catalog).violations()
+        engines.inheritance().validate(catalog).violations()
                 .forEach(violation -> reporter.report(typeElements.get(violation.subject()), List.of(violation)));
     }
 
@@ -204,24 +188,14 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
         if (declaration.autoApply()) {
             autoApplied.put(declaration.qualifiedName(), declaration);
         }
-        reporter.report(type, converterEngine.validate(declaration).violations());
+        reporter.report(type, engines.converter().validate(declaration).violations());
     }
 
     private void validateCatalog() {
         if (autoApplied.size() < 2) {
             return;
         }
-        catalogEngine.validate(new ConverterCatalog(new ArrayList<>(autoApplied.values()))).violations()
+        engines.catalog().validate(new ConverterCatalog(new ArrayList<>(autoApplied.values()))).violations()
                 .forEach(violation -> reporter.report(converterElements.get(violation.subject()), List.of(violation)));
-    }
-
-    private static List<ValidationRule<EntityDeclaration>> entityRules() {
-        List<ValidationRule<EntityDeclaration>> rules = new ArrayList<>(EntityValidationRules.rules());
-        rules.addAll(IdentifierValidationRules.rules());
-        rules.addAll(ConstructorValidationRules.rules());
-        rules.addAll(AttributeValidationRules.rules());
-        rules.addAll(ConverterValidationRules.usageRules());
-        rules.addAll(EmbeddableValidationRules.declarationRules());
-        return List.copyOf(rules);
     }
 }
