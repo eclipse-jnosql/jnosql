@@ -25,7 +25,7 @@ import java.util.List;
  */
 final class IncompatibleQueryOperandRule implements ValidationRule<QueryTarget> {
 
-    static final String ID = "QRY-002";
+    static final String ID = "QRY-006";
 
     @Override
     public List<ValidationViolation> validate(QueryTarget target) {
