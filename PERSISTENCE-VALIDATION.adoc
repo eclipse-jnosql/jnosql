@@ -1,16 +1,22 @@
 = Persistence Validation
 :toc: auto
 
-Eclipse JNoSQL can validate Jakarta NoSQL persistence declarations while the application is compiled.
-The validation is a standard Java annotation processor shipped in `jnosql-mapping-validator`.
+Eclipse JNoSQL validates Jakarta NoSQL persistence declarations in two complementary ways that share the same rules,
+diagnostics and configuration property:
+
+* *Runtime validation* is enabled by default for every application that depends on JNoSQL. It runs once, when the
+  mapped classes are discovered at startup. It needs no extra dependency, no annotation processing and no build
+  configuration.
+* *Compile-time validation* is a standard Java annotation processor, also shipped in `jnosql-mapping-validator`. It is
+  optional and reports the same mistakes earlier, as compiler diagnostics at the offending source declaration.
+
 This is the canonical guide for the feature; the repository README and the module README link here.
 
 == Purpose
 
 A mapping mistake, such as two identifiers or two attributes stored under the same name, is normally found only
 when the entity is first used at runtime, or silently ignored by the mapping.
-The processor reports these mistakes as compiler diagnostics, at the offending source declaration, with a stable rule
-identifier and a corrective action:
+Both mechanisms report these mistakes with a stable rule identifier and a corrective action:
 
 ----
 [JNoSQL ID-002] Entity Customer declares multiple logical identifiers: id and legacyId. Retain a single effective identifier.
@@ -19,18 +25,52 @@ identifier and a corrective action:
 This is *persistence declaration validation*. It is not Jakarta Validation (Bean Validation): it does not check
 instance values, does not need a validation provider and never sees application data.
 
-The processor is independent of the reflection mapping, of JNoSQL Lite, of CDI, of database drivers and of any
-database connection. It only inspects compiler metadata (`TypeElement`, `TypeMirror`, annotation mirrors); it does
-not load, reflect on or instantiate application classes, and it does not execute converters.
-This feature does *not* add validation at application runtime: changing runtime behavior or runtime configuration
-has no effect on diagnostics.
+The rules are independent of the reflection mapping, of JNoSQL Lite, of CDI, of database drivers and of any
+database connection. The processor only inspects compiler metadata (`TypeElement`, `TypeMirror`, annotation mirrors);
+the runtime validation reads the discovered classes with plain reflection and never instantiates them or executes
+converters.
 
-== Using the processor
+== Runtime validation
+
+`jnosql-mapping-validator` is a regular dependency of `jnosql-mapping-core`, so any application using a JNoSQL mapping
+module receives it transitively and declares nothing. Mapping Core validates the classes found by the entity
+discovery once, when the application scope starts, whichever mapping implementation discovered them. It is not part of
+any persistence operation, so it adds no cost to reads and writes, and with `OFF` no class is read at all.
+Because it does not depend on the compiler, it behaves the same on every Java version and with or without annotation
+processing.
+
+An invalid mapping fails the startup with a `jakarta.data.exceptions.MappingException` that lists every violation:
+
+----
+jakarta.data.exceptions.MappingException:
+Invalid persistence mapping, found 1 problem(s). Fix them or set jnosql.mapping.validation.mode to WARN or OFF:
+  [JNoSQL EMB-003] Embeddable InvalidAccount declares an identifier: id. Remove the identifier mapping; persistent identity belongs to the owning entity.
+----
+
+The runtime validation reports the same rules as the processor with these differences: it sees every discovered class,
+including those on the classpath, but it reads types through reflection, so a converter whose compatibility depends on
+an unresolved generic type is not reported, and declaration-level details such as the source position are not
+available.
+
+The mode is the MicroProfile Config property `jnosql.mapping.validation.mode`, resolved once at startup. It accepts
+`ERROR` (the default), `WARN` and `OFF`; any other value fails the startup with an actionable error.
+
+[source,properties]
+----
+# META-INF/microprofile-config.properties, a system property or an environment variable
+jnosql.mapping.validation.mode=WARN
+----
+
+* `ERROR`: the startup fails with the diagnostics above.
+* `WARN`: each diagnostic is logged as a warning and the application starts as it did before.
+* `OFF`: the additional validation is skipped.
+
+== Compile-time validation with the processor
 
 === Availability is not activation
 
 `jnosql-mapping-validator` is a regular dependency of `jnosql-mapping-core`, so it is available transitively to
-applications that use JNoSQL, without declaring it. Mapping Core does not call it at runtime.
+applications that use JNoSQL, without declaring it.
 Availability on the classpath does *not* by itself make the compiler run the processor.
 The artifact registers the processor with the standard `META-INF/services/javax.annotation.processing.Processor`
 file, but whether the compiler discovers it from the classpath depends on the compiler:
@@ -47,8 +87,8 @@ This repository activates it explicitly (`<proc>full</proc>` in `jnosql-mapping`
 excluded because it registers a processor it has not built yet), so its own modules behave the same on both JDKs.
 Applications should do the same: prefer the explicit processor path, which works on every version.
 
-Validation is a compile-time check. Mapping Core does not invoke the validator at runtime, so without annotation
-processing an invalid mapping is not reported by this validator.
+Without annotation processing nothing is reported at compile time, but the runtime validation still rejects the
+invalid mapping at startup. The processor is a way to find the mistake earlier, not a prerequisite.
 
 === Maven
 
@@ -88,10 +128,10 @@ javac -proc:full -processorpath jnosql-mapping-validator.jar \
       -cp jakarta.nosql-api.jar -Ajnosql.mapping.validation.mode=ERROR Model.java
 ----
 
-== Configuration
+== Compile-time configuration
 
-The mode is the compiler option `-Ajnosql.mapping.validation.mode`. There is one option for all rules; there are no
-per-category options.
+The mode of the processor is the compiler option `-Ajnosql.mapping.validation.mode`, the same name as the runtime
+property. There is one option for all rules; there are no per-category options.
 
 [cols="1,4"]
 |===
@@ -108,8 +148,8 @@ Any other value is a compiler error:
 error: [JNoSQL] Invalid value 'LOUD' for the configuration property 'jnosql.mapping.validation.mode'. Supported values: ERROR, WARN, OFF. Pass it as -Ajnosql.mapping.validation.mode=<mode>.
 ----
 
-The mode is read from the compilation. A runtime configuration property or an environment variable does not
-change a compilation that has already taken place.
+The compiler option applies to the compilation and the MicroProfile property applies to the running application;
+set both when you want the same mode in each.
 
 === Maven examples
 
@@ -299,6 +339,8 @@ independent hierarchies reusing a discriminator value, and a grouping embeddable
 * *Embeddable declarations.* Embeddable declaration rules cover the embeddables the processor sees: annotated in the
   compilation or reached from an entity attribute.
 * *Identifier requirement.* ID-001 is not enforced (see above).
-* *Build time only.* Nothing is validated at application runtime, and repository or query validation is not part of this
-  feature; it is planned separately (issues 860 and 861).
+* *Entity mappings only.* Repository and query validation are not part of this feature; they are planned separately
+  (issues 860 and 861).
+* *Runtime sees reflected types.* Generic type variables and converter compatibility that depend on them are not
+  resolved at runtime, so they are skipped rather than reported.
 * *Activation.* Classpath discovery depends on the JDK; see <<Availability is not activation>>.
