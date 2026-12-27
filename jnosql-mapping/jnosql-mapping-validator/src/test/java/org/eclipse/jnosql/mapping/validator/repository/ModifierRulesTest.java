@@ -24,6 +24,7 @@ import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.MethodKind;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
+import org.eclipse.jnosql.mapping.validator.model.RepositoryParameter;
 import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
 import org.junit.jupiter.api.DisplayName;
@@ -123,6 +124,19 @@ class ModifierRulesTest {
 
     private static RepositoryMethod derived(String name, TypeSignature returnType, List<TypeSignature> parameters, AnnotationDeclaration... annotations) {
         return operation(name, returnType, parameters, annotations);
+    }
+
+    @Test
+    @DisplayName("Should recognize special parameters declared through inherited type variables")
+    void shouldSubstituteSpecialParameters() {
+        var base = RepositoryFixtures.base("com.acme.Base", List.of("E", "P"));
+        var page = new RepositoryMethod("page", generic("jakarta.data.page.Page", RepositoryFixtures.variable("E")),
+                List.of(new RepositoryParameter("request", RepositoryFixtures.variable("P"), List.of())), List.of(find()), MethodKind.ABSTRACT,
+                "com.acme.Base");
+        var inherited = generic("com.acme.Base", PERSON, PAGE_REQUEST);
+        var declaration = RepositoryFixtures.declared(List.of(inherited), List.of(base), ENTITIES, page);
+
+        assertThat(modifiers(declaration, ValidationMode.ERROR)).doesNotContain("MOD-007");
     }
 
     @Test
