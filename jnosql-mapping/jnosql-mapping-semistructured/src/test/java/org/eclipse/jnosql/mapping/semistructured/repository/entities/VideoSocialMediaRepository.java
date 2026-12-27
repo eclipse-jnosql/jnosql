@@ -20,7 +20,7 @@ import jakarta.data.repository.Repository;
 import java.util.List;
 
 @Repository
-public interface VideoSocialMediaRepository extends BasicRepository<VideoSocialMedia, Long> {
+public interface VideoSocialMediaRepository extends BasicRepository<VideoSocialMedia, String> {
 
     List<ComicBook> findByName(String name);
     long countAll();
