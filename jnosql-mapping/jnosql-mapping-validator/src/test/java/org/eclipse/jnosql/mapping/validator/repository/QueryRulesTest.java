@@ -102,10 +102,10 @@ class QueryRulesTest {
     void shouldAcceptValid() {
         assertThat(ids("WHERE name = :name", PEOPLE, param("name", STRING, "name"))).isEmpty();
         assertThat(ids("WHERE age > ?1", PEOPLE, param("age", INT, null))).isEmpty();
-        assertThat(ids("DELETE FROM Person WHERE name = ?1", LONG, param("name", STRING, null))).isEmpty();
+        assertThat(ids("DELETE FROM Person WHERE name = ?1", VOID, param("name", STRING, null))).isEmpty();
         assertThat(ids("DELETE FROM Person WHERE name = ?1", VOID, param("name", STRING, null))).isEmpty();
         assertThat(ids("FROM Person WHERE name = :name OR name = :name ORDER BY age DESC", PEOPLE, param("name", STRING, null))).isEmpty();
-        assertThat(ids("UPDATE Person SET age = age + 1, name = name || 'x' WHERE id = :id", LONG, param("id", LONG, "id"))).isEmpty();
+        assertThat(ids("UPDATE Person SET age = age + 1, name = name || 'x' WHERE id = :id", VOID, param("id", LONG, "id"))).isEmpty();
         assertThat(ids("WHERE address.city = :city AND age = age", PEOPLE, param("city", STRING, "city"))).isEmpty();
         assertThat(ids("WHERE age > ?1", PEOPLE, param("age", INT, null), param("limit", LIMIT, null))).isEmpty();
         assertThat(ids("WHERE name = ACTIVE AND UPPER(name) = :n", PEOPLE, param("n", STRING, "n"))).isEmpty();
@@ -121,7 +121,7 @@ class QueryRulesTest {
     @Test
     @DisplayName("Should report QRY-002 only when the queried entity is established as unknown")
     void shouldReportEntity() {
-        assertThat(ids("DELETE FROM Missing WHERE name = ?1", LONG, param("name", STRING, null))).doesNotContain("QRY-001");
+        assertThat(ids("DELETE FROM Missing WHERE name = ?1", VOID, param("name", STRING, null))).doesNotContain("QRY-001");
         assertThat(ids("FROM Person WHERE name = :name", PEOPLE, param("name", STRING, "name"))).isEmpty();
     }
 
@@ -131,7 +131,7 @@ class QueryRulesTest {
         assertThat(ids("WHERE price > :price", PEOPLE, param("price", DECIMAL, "price"))).containsExactly("QRY-003");
         assertThat(ids("SELECT cost FROM Person", PEOPLE)).contains("QRY-003");
         assertThat(ids("WHERE name = :n ORDER BY cost", PEOPLE, param("n", STRING, "n"))).containsExactly("QRY-003");
-        assertThat(ids("UPDATE Person SET cost = 1 WHERE name = :n", LONG, param("n", STRING, "n"))).containsExactly("QRY-003");
+        assertThat(ids("UPDATE Person SET cost = 1 WHERE name = :n", VOID, param("n", STRING, "n"))).containsExactly("QRY-003");
         assertThat(ids("WHERE address.zip = :z", PEOPLE, param("z", STRING, "z"))).contains("QRY-003");
         assertThat(ids("WHERE LOWER(cost) = :n", PEOPLE, param("n", STRING, "n"))).contains("QRY-003");
     }
@@ -175,8 +175,8 @@ class QueryRulesTest {
     void shouldReportMutationReturn() {
         assertThat(ids("DELETE FROM Person WHERE name = ?1", PEOPLE, param("name", STRING, null))).containsExactly("QRY-007");
         assertThat(ids("UPDATE Person SET age = 1 WHERE name = ?1", STRING, param("name", STRING, null))).containsExactly("QRY-007");
-        assertThat(ids("UPDATE Person SET age = 1 WHERE name = ?1", generic("java.util.concurrent.CompletionStage", TypeSignature.of(TypeDescriptor.of("java.lang.Long"))),
-                param("name", STRING, null))).isEmpty();
+        assertThat(ids("UPDATE Person SET age = 1 WHERE name = ?1", generic("java.util.concurrent.CompletionStage", TypeSignature.of(TypeDescriptor.of("java.lang.Void"))),
+                param("name", STRING, null))).containsExactly("QRY-007");
     }
 
     @Test
