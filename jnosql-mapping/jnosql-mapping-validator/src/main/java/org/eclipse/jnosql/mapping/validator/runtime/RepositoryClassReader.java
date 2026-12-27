@@ -115,9 +115,9 @@ final class RepositoryClassReader {
     private static boolean sameParameters(Method candidate, Method method) {
         Class<?>[] candidates = candidate.getParameterTypes();
         Class<?>[] declared = method.getParameterTypes();
-        java.lang.reflect.Type[] generic = method.getGenericParameterTypes();
+        Type[] generic = method.getGenericParameterTypes();
         for (int index = 0; index < declared.length; index++) {
-            boolean variable = generic[index] instanceof java.lang.reflect.TypeVariable<?>;
+            boolean variable = generic[index] instanceof TypeVariable<?>;
             if (!(variable ? declared[index].isAssignableFrom(candidates[index]) : declared[index].equals(candidates[index]))) {
                 return false;
             }
@@ -171,6 +171,10 @@ final class RepositoryClassReader {
         Stream.concat(Arrays.stream(repository.getMethods()), Arrays.stream(repository.getDeclaredMethods())).forEach(method -> {
             types(method.getGenericReturnType(), classes);
             Arrays.stream(method.getGenericParameterTypes()).forEach(type -> types(type, classes));
+            jakarta.data.repository.Find find = method.getAnnotation(jakarta.data.repository.Find.class);
+            if (find != null) {
+                classes.add(find.value());
+            }
         });
         classes.removeIf(Class::isPrimitive);
         return classes;
