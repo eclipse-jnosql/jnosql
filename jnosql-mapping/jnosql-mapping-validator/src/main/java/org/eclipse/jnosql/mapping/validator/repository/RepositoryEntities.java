@@ -81,6 +81,17 @@ final class RepositoryEntities {
     }
 
     /**
+     * Returns the entity a method targets when its annotation does not name one, from its return type or else from the
+     * primary entity of the repository.
+     *
+     * @param method the repository method
+     * @return the resolution
+     */
+    EntityResolution inferred(RepositoryMethod method) {
+        return targeted(method, Optional.empty());
+    }
+
+    /**
      * Returns the operands, special parameters and return type of a lifecycle or delete method, with the type
      * variables of the inherited interfaces substituted.
      *
@@ -188,7 +199,7 @@ final class RepositoryEntities {
         return reached == null ? signature : GenericHierarchy.substitute(signature, reached.bindings());
     }
 
-    private TypeSignature unwrap(TypeSignature signature) {
+    static TypeSignature unwrap(TypeSignature signature) {
         if (signature.isArray()) {
             return unwrap(new TypeSignature(signature.type(), signature.arguments(), 0, signature.primitive()));
         }
