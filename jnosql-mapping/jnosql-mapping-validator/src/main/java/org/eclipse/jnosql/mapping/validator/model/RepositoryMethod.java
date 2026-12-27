@@ -26,11 +26,11 @@ import java.util.stream.Collectors;
  * @param returnType    the declared return type
  * @param parameters    the parameters, in order
  * @param annotations   the annotations on the method
- * @param defaultMethod whether the method has a body, so the developer implements it
+ * @param kind          whether the framework or the developer provides the method body
  * @param declaringType the fully qualified name of the interface that declares the method
  */
 public record RepositoryMethod(String name, TypeSignature returnType, List<RepositoryParameter> parameters,
-                               List<AnnotationDeclaration> annotations, boolean defaultMethod, String declaringType) {
+                               List<AnnotationDeclaration> annotations, MethodKind kind, String declaringType) {
 
     /**
      * Creates the method.
@@ -46,6 +46,7 @@ public record RepositoryMethod(String name, TypeSignature returnType, List<Repos
         Objects.requireNonNull(returnType, "returnType is required");
         parameters = List.copyOf(Objects.requireNonNull(parameters, "parameters is required"));
         annotations = List.copyOf(Objects.requireNonNull(annotations, "annotations is required"));
+        Objects.requireNonNull(kind, "kind is required");
         Objects.requireNonNull(declaringType, "declaringType is required");
     }
 
