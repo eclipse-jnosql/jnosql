@@ -136,6 +136,16 @@ public final class PersistentAttributes {
         return AttributeResolution.of(complete ? AttributeResolution.Status.UNKNOWN : AttributeResolution.Status.UNRESOLVED, name);
     }
 
+    /**
+     * Returns the effective identifier, which stays absent when the entity has none or several, as the mapping rules
+     * report those cases.
+     *
+     * @return the identifier attribute
+     */
+    public Optional<AttributeResolution> identifier() {
+        return Optional.ofNullable(identifier);
+    }
+
     private Optional<AttributeResolution> camelCase(String name) {
         String[] parts = name.split(CAMEL_CASE);
         for (int index = 0; index < parts.length - 1; index++) {
