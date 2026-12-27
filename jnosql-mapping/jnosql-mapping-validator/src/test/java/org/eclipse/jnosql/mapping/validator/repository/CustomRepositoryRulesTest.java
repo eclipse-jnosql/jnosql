@@ -112,12 +112,12 @@ class CustomRepositoryRulesTest {
     }
 
     @Test
-    @DisplayName("CUR-002: Should reject lifecycle operations whose parameter is not an entity and defer unresolved ones")
+    @DisplayName("LIF-002 owns lifecycle parameters that are not entities, so CUR-002 does not repeat it, and unresolved ones are deferred")
     void shouldRejectInvalidLifecycleEntity() {
         var unknown = TypeSignature.of(TypeDescriptor.unresolved("com.acme.Missing"));
 
-        assertThat(ids(custom(operation("add", VOID, List.of(STRING), INSERT)))).containsExactly("CUR-002");
-        assertThat(ids(custom(operation("add", VOID, List.of(list(SUMMARY)), INSERT)))).containsExactly("CUR-002");
+        assertThat(ids(custom(operation("add", VOID, List.of(STRING), INSERT)))).containsExactly("LIF-002");
+        assertThat(ids(custom(operation("add", VOID, List.of(list(SUMMARY)), INSERT)))).containsExactly("LIF-002");
         assertThat(ids(custom(operation("add", VOID, List.of(unknown), INSERT)))).isEmpty();
         assertThat(ids(custom(operation("add", VOID, List.of(variable("T")), INSERT)))).isEmpty();
     }
@@ -176,7 +176,7 @@ class CustomRepositoryRulesTest {
         var inherited = new RepositoryMethod("add", VOID, List.of(new RepositoryParameter("value", variable("T"), List.of())),
                 List.of(INSERT), MethodKind.ABSTRACT, "com.acme.Base");
 
-        assertThat(ids(declared(List.of(generic("com.acme.Base", STRING)), List.of(generic), Map.of(), inherited))).containsExactly("CUR-002");
+        assertThat(ids(declared(List.of(generic("com.acme.Base", STRING)), List.of(generic), Map.of(), inherited))).containsExactly("LIF-002");
         assertThat(RepositoryEntities.of(declared(List.of(generic("com.acme.Base", PERSON)), List.of(generic), Map.of(), inherited)).primary().entity())
                 .isEqualTo(PERSON_NAME);
     }
