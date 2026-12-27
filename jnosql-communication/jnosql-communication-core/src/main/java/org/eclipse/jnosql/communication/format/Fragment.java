@@ -26,6 +26,12 @@ public record Fragment(String text, int precedence) {
      */
     public static final int ATOM = Integer.MAX_VALUE;
 
+    /**
+     * Creates the fragment.
+     *
+     * @param text    the readable text
+     * @param precedence how tightly the text binds
+     */
     public Fragment {
         Objects.requireNonNull(text, "text is required");
     }
