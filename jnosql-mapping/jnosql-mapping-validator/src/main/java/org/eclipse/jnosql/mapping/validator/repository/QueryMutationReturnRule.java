@@ -21,15 +21,14 @@ import java.util.Set;
 
 /**
  * {@code QRY-007}: an annotated {@code UPDATE} or {@code DELETE} query whose method returns something other than
- * {@code void}, {@code int} or {@code long}, optionally in an asynchronous container. Returning the number of affected
- * records is a JNoSQL extension of the standard contract. An unresolved return type is not reported.
+ * {@code void} or {@link Void}, the only results the query execution supports. An unresolved return type is not
+ * reported.
  */
 final class QueryMutationReturnRule extends AnnotatedQueryRule {
 
     static final String ID = "QRY-007";
 
-    private static final Set<String> SUPPORTED = Set.of("void", "java.lang.Void", "int", "long", "java.lang.Integer", "java.lang.Long");
-    private static final Set<String> ASYNCHRONOUS = Set.of("java.util.concurrent.CompletionStage", "java.util.concurrent.CompletableFuture");
+    private static final Set<String> SUPPORTED = Set.of("void", "java.lang.Void");
 
     QueryMutationReturnRule() {
         super(ID);
@@ -42,17 +41,13 @@ final class QueryMutationReturnRule extends AnnotatedQueryRule {
 
     @Override
     List<AutomaticQueryRule.Finding> inspect(AnnotatedQuery query) {
-        TypeSignature returned = asynchronous(query.returnType());
+        TypeSignature returned = query.returnType();
         if (!returned.isResolved() || !returned.type().isResolved() || supported(returned)) {
             return List.of();
         }
         return List.of(new AutomaticQueryRule.Finding("returns " + query.returnType().displayName() + ", but a "
-                + query.statement().kind().name() + " query supports only void, int or long",
-                "Return void, or int or long to report the number of affected records."));
-    }
-
-    private static TypeSignature asynchronous(TypeSignature type) {
-        return !type.isArray() && ASYNCHRONOUS.contains(type.type().name()) && type.arguments().size() == 1 ? type.arguments().get(0) : type;
+                + query.statement().kind().name() + " query supports only void",
+                "Declare the method as void."));
     }
 
     private static boolean supported(TypeSignature type) {
