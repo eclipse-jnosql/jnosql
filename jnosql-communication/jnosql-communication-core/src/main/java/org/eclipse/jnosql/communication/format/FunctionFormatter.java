@@ -27,6 +27,12 @@ public final class FunctionFormatter {
     private FunctionFormatter() {
     }
 
+    /**
+     * Formats a function as readable text.
+     *
+     * @param function the function to format
+     * @return the readable representation
+     */
     public static String format(Function function) {
         return fragment(function).text();
     }
