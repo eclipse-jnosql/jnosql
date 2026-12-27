@@ -15,8 +15,10 @@
 package org.eclipse.jnosql.mapping.validator.model;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * A repository interface, independent of how it was read, whether from the compiler or from loaded classes.
@@ -27,9 +29,13 @@ import java.util.Optional;
  * @param interfaces  the directly extended interfaces with their type arguments, such as {@code CrudRepository<Person, String>}
  * @param annotations the annotations on the repository
  * @param methods     the declared and inherited methods
+ * @param interfaceType whether the declaration is an interface
+ * @param typeAnnotations the annotations of the referenced types the reader could resolve, by qualified type name; a type
+ *                    that is absent could not be resolved
  */
 public record RepositoryDeclaration(String name, String provider, List<TypeSignature> interfaces,
-                                    List<AnnotationDeclaration> annotations, List<RepositoryMethod> methods) {
+                                    List<AnnotationDeclaration> annotations, List<RepositoryMethod> methods,
+                                    boolean interfaceType, Map<String, List<AnnotationDeclaration>> typeAnnotations) {
 
     /**
      * Creates the declaration.
@@ -46,6 +52,9 @@ public record RepositoryDeclaration(String name, String provider, List<TypeSigna
         interfaces = List.copyOf(Objects.requireNonNull(interfaces, "interfaces is required"));
         annotations = List.copyOf(Objects.requireNonNull(annotations, "annotations is required"));
         methods = List.copyOf(Objects.requireNonNull(methods, "methods is required"));
+        Objects.requireNonNull(typeAnnotations, "typeAnnotations is required");
+        typeAnnotations = typeAnnotations.entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
     }
 
     /**
