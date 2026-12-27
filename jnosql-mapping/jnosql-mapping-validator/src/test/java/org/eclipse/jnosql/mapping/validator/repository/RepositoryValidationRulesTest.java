@@ -79,7 +79,8 @@ class RepositoryValidationRulesTest {
     @DisplayName("REP-002: Should reject multiple operation annotations and name the conflicting ones")
     void shouldRejectConflictingOperations() {
         var declaration = jnosql(abstractMethod("findByName", annotation(OperationAnnotation.FIND), annotation(OperationAnnotation.QUERY)),
-                abstractMethod("people", annotation(OperationAnnotation.FIND), AnnotationDeclaration.of("jakarta.data.repository.OrderBy")));
+                RepositoryFixtures.operation("people", RepositoryFixtures.generic("java.util.List", RepositoryFixtures.PERSON), List.of(),
+                        annotation(OperationAnnotation.FIND), AnnotationDeclaration.of("jakarta.data.repository.OrderBy")));
 
         var violations = RepositoryEngines.of(ValidationMode.ERROR).repository().validate(declaration).violations();
 
