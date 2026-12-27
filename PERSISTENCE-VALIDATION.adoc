@@ -5,7 +5,7 @@ Eclipse JNoSQL validates Jakarta NoSQL persistence declarations *exclusively at 
 annotation processor shipped in `jnosql-mapping-validator`. The processor reports the problems as compiler diagnostics
 at the offending source declaration, so a mistake is found while building instead of when the application runs.
 
-The validation adds nothing to application startup or to persistence operations. The runtime checks, exceptions and
+The processor is available transitively through Mapping Core. The validation adds nothing to application startup or to persistence operations. The runtime checks, exceptions and
 metadata validations that JNoSQL performed before this feature are unchanged. An application that does not activate
 annotation processing, or that sets the mode to `OFF`, receives none of the additional diagnostics and behaves exactly
 as it did before.
@@ -31,33 +31,55 @@ never loads or instantiates the application classes and never executes converter
 
 == Compile-time validation with the processor
 
-=== Availability is not activation
+=== Availability and activation
 
-The artifact registers the processor with the standard `META-INF/services/javax.annotation.processing.Processor`
-file. `jnosql-mapping-validator` is *not* a dependency of Mapping Core or of any JNoSQL runtime module: it is a build
-tool and is never needed at runtime. Declare it explicitly in the build of the application.
+`jnosql-mapping-validator` registers the processor with the standard
+`META-INF/services/javax.annotation.processing.Processor` file and is a regular dependency of Mapping Core. An
+application that uses JNoSQL therefore has the processor on its classpath without declaring the validator. The
+dependency only makes the processor available; it contains no runtime validation code that the application executes.
 
-Whether the compiler discovers a processor that is only on the classpath depends on the Java version:
+Whether the compiler runs a processor that is only on the classpath depends on the Java version:
 
-* On Java 21, `javac` discovers processors from the classpath.
-* Since Java 23, `javac` does not run processors found only on the classpath unless annotation processing is requested
-  with `-proc:full`. With the JDK 25 `javac` that was used to verify this guide, a processor found only on the
-  classpath is not run.
-* An explicit processor path (`-processorpath`, or `annotationProcessorPaths` in Maven) activates the processor with
-  the JDK that was tested here, in plain `javac` and in Maven.
+* *Java 21:* `javac` normally discovers classpath annotation processors automatically, so the validator runs without
+  further configuration.
+* *Java 23 and later, including Java 25:* `javac` no longer runs processors found only on the classpath unless annotation
+  processing is requested explicitly, with `-proc:full` or a processor path. Without it, compilation succeeds and
+  no additional diagnostics are produced.
+* JNoSQL's own Maven compiler configuration (`<proc>full</proc>` in the `jnosql-mapping` parent) is *not* inherited by
+  consumer applications. Each application declares its own activation.
 
-Prefer the explicit processor path: it behaves the same on Java 21 and on Java 25 and keeps the validator out of the
-runtime classpath. This guide was verified with a JDK 25 `javac` and `--release 21`; Java 21 was not run in this
-environment.
+References: https://maven.apache.org/plugins/maven-compiler-plugin/examples/annotation-processor.html[Maven Compiler
+Plugin annotation processor examples] and
+https://docs.oracle.com/en/java/javase/25/docs/specs/man/javac.html[the `javac` documentation].
 
 Applications that do not activate annotation processing, or that disable it with `-proc:none`, do not receive the
 additional diagnostics, and there is no runtime fallback: the startup and the persistence operations validate exactly
 what they validated before.
 
-=== Maven
+=== Maven: minimal activation for Java 25
 
-The coordinates are `org.eclipse.jnosql.mapping:jnosql-mapping-validator`.
-Put it on the processor path of `maven-compiler-plugin`; it is not needed at runtime:
+[source,xml]
+----
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <proc>full</proc>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+----
+
+`<proc>full</proc>` is harmless on Java 21, where discovery is already automatic. Then run the build as usual. When
+`jnosql-mapping-core` (or any JNoSQL module that depends on it) is a dependency, nothing else is declared.
+
+=== Maven: explicit processor path (recommended for tighter control)
+
+An explicit processor path chooses exactly which processors run and works the same on every Java version. The
+validator is then declared on the path, and it is not needed at runtime:
 
 [source,xml]
 ----
@@ -65,7 +87,6 @@ Put it on the processor path of `maven-compiler-plugin`; it is not needed at run
     <groupId>org.apache.maven.plugins</groupId>
     <artifactId>maven-compiler-plugin</artifactId>
     <configuration>
-        <release>21</release>
         <annotationProcessorPaths>
             <path>
                 <groupId>org.eclipse.jnosql.mapping</groupId>
@@ -73,16 +94,28 @@ Put it on the processor path of `maven-compiler-plugin`; it is not needed at run
                 <version>${jnosql.version}</version>
             </path>
         </annotationProcessorPaths>
-        <compilerArgs>
-            <arg>-Ajnosql.mapping.validation.mode=ERROR</arg>
-        </compilerArgs>
     </configuration>
 </plugin>
 ----
 
 The processor does not claim any annotation, so other processors, such as the one of JNoSQL Lite, still receive
-them. When `annotationProcessorPaths` is declared, every processor the project needs must be listed in it,
-including those that were previously discovered from the classpath.
+them. When `annotationProcessorPaths` is declared, the classpath is no longer searched for processors, so every
+processor the project needs must be listed in it.
+
+=== Gradle
+
+[source,groovy]
+----
+dependencies {
+    annotationProcessor 'org.eclipse.jnosql.mapping:jnosql-mapping-validator:<version>'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-Ajnosql.mapping.validation.mode=ERROR'
+}
+----
+
+Gradle only runs processors declared in the `annotationProcessor` configuration, so the declaration is required on
+every Java version.
 
 === Plain `javac`
 
@@ -112,17 +145,58 @@ Any other value is a compiler error:
 error: [JNoSQL] Invalid value 'LOUD' for the configuration property 'jnosql.mapping.validation.mode'. Supported values: ERROR, WARN, OFF. Pass it as -Ajnosql.mapping.validation.mode=<mode>.
 ----
 
-=== Maven examples
+=== Configurable Maven mode
 
 [source,xml]
 ----
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=ERROR</arg></compilerArgs>
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=WARN</arg></compilerArgs>
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=OFF</arg></compilerArgs>
+<properties>
+    <jnosql.mapping.validation.mode>ERROR</jnosql.mapping.validation.mode>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <proc>full</proc>
+                <compilerArgs>
+                    <arg>-Ajnosql.mapping.validation.mode=${jnosql.mapping.validation.mode}</arg>
+                </compilerArgs>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
 ----
 
-All three were compiled in a consuming Maven project: `ERROR` failed the build with the diagnostics shown below,
-`WARN` and `OFF` produced a successful build (`WARN` printed the same text as warnings).
+Override the mode from the command line:
+
+[source,shell]
+----
+mvn clean verify -Djnosql.mapping.validation.mode=WARN
+mvn clean verify -Djnosql.mapping.validation.mode=OFF
+----
+
+=== Verified scenarios
+
+An independent Maven application declaring only `jnosql-mapping-core` was compiled with an invalid entity (two
+identifiers) and an invalid repository (`@OrderBy("unknown")`), and then with valid declarations:
+
+[cols="3,3"]
+|===
+| Scenario | Result
+
+| Java 21, no activation configured (classpath discovery) | Invalid declarations failed the build with the diagnostics.
+| Java 21, `<proc>full</proc>` | Failed the build.
+| Java 25, `<proc>full</proc>`, `ERROR` | Failed the build.
+| Java 25, `<proc>full</proc>`, `WARN` | Succeeded with the same text as compiler warnings.
+| Java 25, `<proc>full</proc>`, `OFF` | Succeeded with no diagnostics.
+| Java 25, explicit `annotationProcessorPaths` | Failed the build (and succeeded in `WARN`).
+| Java 25, no activation | Succeeded with no additional diagnostics, as documented above.
+| Valid declarations, Java 21 and Java 25 | Compiled successfully.
+|===
+
+The JDKs were Temurin 21.0.12 and 25.0.5.1; Gradle was not run here.
 
 == Migration
 
