@@ -119,11 +119,12 @@ class QueryRulesTest {
     }
 
     @Test
-    @DisplayName("Should leave key-value commands to the key-value database")
-    void shouldAcceptKeyValueCommands() {
-        assertThat(ids("get @id", PEOPLE, param("id", STRING, "id"))).isEmpty();
-        assertThat(ids("GET \"12\"", PEOPLE)).isEmpty();
-        assertThat(ids("getName", PEOPLE)).containsExactly("QRY-001");
+    @DisplayName("Should apply the Jakarta Query grammar to every standard query, whatever the database")
+    void shouldRejectUnsupportedCommands() {
+        assertThat(ids("get @id", PEOPLE, param("id", STRING, "id"))).containsExactly("QRY-001");
+        assertThat(ids("GET \"12\"", PEOPLE)).containsExactly("QRY-001");
+        assertThat(ids("put @id", PEOPLE, param("id", STRING, "id"))).containsExactly("QRY-001");
+        assertThat(ids("FROM Person WHERE name = :id", PEOPLE, param("id", STRING, "id"))).isEmpty();
     }
 
     @Test
