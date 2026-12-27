@@ -58,7 +58,7 @@ class QueryValidationRulesTest {
                 QueryCondition.of("agee", QueryOperation.NULL_CHECK));
 
         assertThat(run(ValidationMode.ERROR, target)).singleElement().satisfies(violation -> {
-            assertThat(violation.ruleId()).isEqualTo("QRY-001");
+            assertThat(violation.ruleId()).isEqualTo("QRY-003");
             assertThat(violation.subject()).isEqualTo(SUBJECT);
             assertThat(violation.member()).isEqualTo("agee");
         });
@@ -70,7 +70,7 @@ class QueryValidationRulesTest {
         var target = target(QueryCondition.of("age", QueryOperation.EQUALITY, QueryOperand.value(signature(STRING))));
 
         assertThat(run(ValidationMode.ERROR, target)).singleElement().satisfies(violation -> {
-            assertThat(violation.ruleId()).isEqualTo("QRY-002");
+            assertThat(violation.ruleId()).isEqualTo("QRY-006");
             assertThat(violation.member()).isEqualTo("age");
         });
     }
@@ -82,7 +82,7 @@ class QueryValidationRulesTest {
                 QueryCondition.of("age", QueryOperation.EQUALITY, QueryOperand.value(signature(STRING))),
                 QueryCondition.of("agee", QueryOperation.NULL_CHECK));
 
-        assertThat(run(ValidationMode.ERROR, target)).extracting(ValidationViolation::ruleId).containsExactly("QRY-001", "QRY-002");
+        assertThat(run(ValidationMode.ERROR, target)).extracting(ValidationViolation::ruleId).containsExactly("QRY-003", "QRY-006");
     }
 
     @Test
