@@ -35,17 +35,17 @@ public interface UserRepository extends NoSQLRepository<User, String>, CrudRepos
 
     Optional<User> findByName(String name);
 
-    @Query("get \"12\"")
+    @Query("FROM User WHERE nickname = '12'")
     Optional<User> findByQuery();
 
 
-    @Query("get @id")
+    @Query("FROM User WHERE nickname = :id")
     Optional<User> querybyKey(@Param("id") String key);
     default Optional<User> otavio() {
         return querybyKey("otavio");
     }
 
-    @Query("get @id")
+    @Query("FROM User WHERE nickname = :id")
     Optional<User> findByQuery(@Param("id") String id);
 
     @Insert
