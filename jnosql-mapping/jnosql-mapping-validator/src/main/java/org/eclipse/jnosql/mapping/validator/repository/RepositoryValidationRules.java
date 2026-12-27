@@ -51,6 +51,14 @@ public final class RepositoryValidationRules {
                 new LifecycleDeletionShapeRule(),
                 new LifecycleDeletionReturnRule(),
                 new ParameterDeletionReturnRule(),
-                UnsupportedModifiersRule.forDeletion())));
+                UnsupportedModifiersRule.forDeletion(),
+                new UnresolvableBindingRule(),
+                new UnknownBindingAttributeRule(),
+                new ParameterTypeRule(),
+                new UnsupportedByRule(),
+                new ResultShapeRule(),
+                new IsConstraintRule(),
+                new TypedConstraintRule(),
+                new RestrictionEntityRule())));
     }
 }
