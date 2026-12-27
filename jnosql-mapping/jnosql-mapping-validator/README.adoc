@@ -1,8 +1,8 @@
 = JNoSQL Mapping Validator
 
 The persistence validation rules for Jakarta NoSQL declarations (entities, identifiers, constructors, persistent
-attributes, converters, inheritance, embeddables and Jakarta Data repositories) and an optional compile-time annotation processor. Mapping Core
-depends on this module, so the rules also run at application startup without any extra configuration.
+attributes, converters, inheritance, embeddables and Jakarta Data repositories), run by a compile-time annotation
+processor.
 
 * Coordinates: `org.eclipse.jnosql.mapping:jnosql-mapping-validator`
 * Java 21 or higher
