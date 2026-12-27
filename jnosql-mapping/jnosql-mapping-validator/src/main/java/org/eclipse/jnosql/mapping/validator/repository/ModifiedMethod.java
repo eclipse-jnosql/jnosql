@@ -17,7 +17,6 @@ package org.eclipse.jnosql.mapping.validator.repository;
 import org.eclipse.jnosql.mapping.validator.model.AnnotationDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
-import org.eclipse.jnosql.mapping.validator.model.RepositoryParameter;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
 import org.eclipse.jnosql.mapping.validator.query.PersistentAttributes;
 
@@ -36,9 +35,11 @@ import java.util.Set;
  * @param attributes the persistent attributes of the targeted entity
  * @param derived    the parsed method name of a derived query, otherwise {@code null}
  * @param returnType the return type with the type variables of the inherited interfaces substituted
+ * @param parameterTypes the parameter types, substituted in the same way
  */
 record ModifiedMethod(RepositoryDeclaration repository, RepositoryMethod method, Operation operation, String entity,
-                      PersistentAttributes attributes, DerivedMethod derived, TypeSignature returnType) {
+                      PersistentAttributes attributes, DerivedMethod derived, TypeSignature returnType,
+                      List<TypeSignature> parameterTypes) {
 
     static final String ORDER_BY = "jakarta.data.repository.OrderBy";
     static final String FIRST = "jakarta.data.repository.First";
@@ -82,7 +83,7 @@ record ModifiedMethod(RepositoryDeclaration repository, RepositoryMethod method,
     }
 
     List<TypeSignature> specials() {
-        return method.parameters().stream().map(RepositoryParameter::type).filter(LifecycleSignature::isSpecial).toList();
+        return parameterTypes.stream().filter(LifecycleSignature::isSpecial).toList();
     }
 
     List<TypeSignature> specials(String type) {
