@@ -56,6 +56,8 @@ public final class LiteralFormatter {
     }
 
     /**
+     * Formats an object as a readable literal.
+     *
      * @param value the object to format, may be {@code null}
      * @return the readable literal, for example {@code 'Otavio'}, {@code 100}, {@code TRUE} or {@code NULL}
      */
@@ -96,6 +98,8 @@ public final class LiteralFormatter {
     }
 
     /**
+     * Groups already formatted items.
+     *
      * @param items the already formatted items
      * @return the items as a parenthesized, comma separated group, for example {@code (1, 2, 3)}
      */
