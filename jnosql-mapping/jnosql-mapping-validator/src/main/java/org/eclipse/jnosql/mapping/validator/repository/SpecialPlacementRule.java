@@ -14,7 +14,6 @@
  */
 package org.eclipse.jnosql.mapping.validator.repository;
 
-import org.eclipse.jnosql.mapping.validator.model.RepositoryParameter;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
 
 import java.util.ArrayList;
@@ -39,11 +38,11 @@ final class SpecialPlacementRule extends ModifierRule {
             return findings;
         }
         boolean special = false;
-        for (RepositoryParameter parameter : method.method().parameters()) {
-            if (LifecycleSignature.isSpecial(parameter.type())) {
+        for (int index = 0; index < method.parameterTypes().size(); index++) {
+            if (LifecycleSignature.isSpecial(method.parameterTypes().get(index))) {
                 special = true;
             } else if (special) {
-                findings.add(new AutomaticQueryRule.Finding("declares the parameter " + parameter.name() + " after a special parameter",
+                findings.add(new AutomaticQueryRule.Finding("declares the parameter " + method.method().parameters().get(index).name() + " after a special parameter",
                         "Declare special parameters after the ordinary ones."));
                 break;
             }
