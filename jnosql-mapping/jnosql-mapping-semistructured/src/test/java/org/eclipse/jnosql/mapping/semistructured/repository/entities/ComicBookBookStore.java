@@ -25,6 +25,7 @@ import jakarta.data.repository.Is;
 import jakarta.data.repository.OrderBy;
 import jakarta.data.repository.Query;
 import jakarta.data.repository.Repository;
+import jakarta.data.repository.Save;
 import jakarta.data.repository.Select;
 import jakarta.data.restrict.Restriction;
 import org.eclipse.jnosql.mapping.semistructured.entities.Person;
@@ -34,6 +35,9 @@ import java.util.Optional;
 
 @Repository
 public interface ComicBookBookStore {
+
+    @Save
+    ComicBook save(ComicBook comicBook);
 
     List<ComicBook> findAll();
 
@@ -65,8 +69,6 @@ public interface ComicBookBookStore {
 
     void deleteByName(String name);
 
-    int deleteByYear(int year);
-
 
     @Find
     List<ComicBook> findIdSpecial(@By(By.ID) String id);
@@ -75,7 +77,7 @@ public interface ComicBookBookStore {
     List<ComicBook> find(@By("name") String name);
 
     @Find
-    List<ComicBook> findAge(@By("age") @Is(GreaterThan.class) int age);
+    List<ComicBook> findYearAfter(@By("year") @Is(GreaterThan.class) int year);
 
     @Find
     Page<ComicBook> find(@By("name") String name, PageRequest pageRequest);

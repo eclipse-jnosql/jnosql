@@ -18,6 +18,7 @@ import org.eclipse.jnosql.communication.semistructured.DeleteQuery;
 import org.eclipse.jnosql.communication.semistructured.SelectQuery;
 import org.eclipse.jnosql.mapping.semistructured.SemiStructuredTemplate;
 import org.eclipse.jnosql.mapping.semistructured.repository.entities.ComicBookBookStore;
+import org.eclipse.jnosql.mapping.semistructured.repository.entities.InvalidComicBookRepository;
 import org.eclipse.jnosql.mapping.semistructured.repository.entities.ComicBookRepository;
 import org.eclipse.jnosql.mapping.semistructured.repository.entities.PhotoSocialMediaRepository;
 import org.eclipse.jnosql.mapping.semistructured.repository.entities.VideoSocialMediaRepository;
@@ -31,6 +32,8 @@ abstract class AbstractRepositoryTest {
 
     protected SemiStructuredTemplate template;
     protected ComicBookRepository comicBookRepository;
+
+    protected InvalidComicBookRepository invalidComicBookRepository;
 
     protected ComicBookBookStore bookStore;
 
@@ -46,6 +49,7 @@ abstract class AbstractRepositoryTest {
     void setUP() {
         this.template = Mockito.mock(SemiStructuredTemplate.class);
         this.comicBookRepository = producer().get(ComicBookRepository.class, template);
+        this.invalidComicBookRepository = producer().get(InvalidComicBookRepository.class, template);
         this.bookStore = producer().get(ComicBookBookStore.class, template);
         this.photoSocialMediaRepository = producer().get(PhotoSocialMediaRepository.class, template);
         this.videoSocialMediaRepository = producer().get(VideoSocialMediaRepository.class, template);

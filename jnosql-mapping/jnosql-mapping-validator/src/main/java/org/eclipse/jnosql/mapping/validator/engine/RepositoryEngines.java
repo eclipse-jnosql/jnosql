@@ -22,8 +22,8 @@ import java.util.Objects;
 
 /**
  * The engines that validate repository declarations, composed once for a validation mode in the same way as
- * {@link MappingEngines}. Repository rules consume {@link RepositoryDeclaration}, so the compile-time processor and
- * the startup validation can share them. Internal implementation; not part of the supported API.
+ * {@link MappingEngines}. Repository rules consume {@link RepositoryDeclaration}, so the compile-time processor reads
+ * declarations into them. Internal implementation; not part of the supported API.
  *
  * @param repository validates one repository declaration
  */

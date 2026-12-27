@@ -41,16 +41,35 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <compilerArgs>
-                        <!-- Test fixtures intentionally map embeddable identifiers and inherited entities, which the runtime tests exercise. -->
-                        <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
-                    </compilerArgs>
-                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <testExcludes>
+                                <testExclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/InvalidComicBookRepository.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- This fixture is invalid on purpose: the runtime tests verify that its unsupported return types fail. It is compiled
+                             explicitly in WARN mode, so the processor still reports it, and every other test source stays in ERROR mode. -->
+                        <id>invalid-fixtures-testCompile</id>
+                        <phase>test-compile</phase>
+                        <goals>
+                            <goal>testCompile</goal>
+                        </goals>
+                        <configuration>
+                            <testIncludes>
+                                <testInclude>org/eclipse/jnosql/mapping/semistructured/repository/entities/InvalidComicBookRepository.java</testInclude>
+                            </testIncludes>
+                            <compilerArgs>
+                                <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
-
 </project>

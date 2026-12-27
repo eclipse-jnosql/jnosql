@@ -1,14 +1,14 @@
 = Persistence Validation
 :toc: auto
 
-Eclipse JNoSQL validates Jakarta NoSQL persistence declarations in two complementary ways that share the same rules,
-diagnostics and configuration property:
+Eclipse JNoSQL validates Jakarta NoSQL persistence declarations *exclusively at compile time*, with a standard Java
+annotation processor shipped in `jnosql-mapping-validator`. The processor reports the problems as compiler diagnostics
+at the offending source declaration, so a mistake is found while building instead of when the application runs.
 
-* *Runtime validation* is enabled by default for every application that depends on JNoSQL. It runs once, when the
-  mapped classes are discovered at startup. It needs no extra dependency, no annotation processing and no build
-  configuration.
-* *Compile-time validation* is a standard Java annotation processor, also shipped in `jnosql-mapping-validator`. It is
-  optional and reports the same mistakes earlier, as compiler diagnostics at the offending source declaration.
+The processor is available transitively through Mapping Core. The validation adds nothing to application startup or to persistence operations. The runtime checks, exceptions and
+metadata validations that JNoSQL performed before this feature are unchanged. An application that does not activate
+annotation processing, or that sets the mode to `OFF`, receives none of the additional diagnostics and behaves exactly
+as it did before.
 
 This is the canonical guide for the feature; the repository README and the module README link here.
 
@@ -16,7 +16,7 @@ This is the canonical guide for the feature; the repository README and the modul
 
 A mapping mistake, such as two identifiers or two attributes stored under the same name, is normally found only
 when the entity is first used at runtime, or silently ignored by the mapping.
-Both mechanisms report these mistakes with a stable rule identifier and a corrective action:
+The processor reports these mistakes with a stable rule identifier and a corrective action:
 
 ----
 [JNoSQL ID-002] Entity Customer declares multiple logical identifiers: id and legacyId. Retain a single effective identifier.
@@ -26,74 +26,60 @@ This is *persistence declaration validation*. It is not Jakarta Validation (Bean
 instance values, does not need a validation provider and never sees application data.
 
 The rules are independent of the reflection mapping, of JNoSQL Lite, of CDI, of database drivers and of any
-database connection. The processor only inspects compiler metadata (`TypeElement`, `TypeMirror`, annotation mirrors);
-the runtime validation reads the discovered classes with plain reflection and never instantiates them or executes
-converters.
-
-== Runtime validation
-
-`jnosql-mapping-validator` is a regular dependency of `jnosql-mapping-core`, so any application using a JNoSQL mapping
-module receives it transitively and declares nothing. Mapping Core validates the classes found by the entity
-discovery once, when the application scope starts, whichever mapping implementation discovered them. It is not part of
-any persistence operation, so it adds no cost to reads and writes, and with `OFF` no class is read at all.
-Because it does not depend on the compiler, it behaves the same on every Java version and with or without annotation
-processing.
-
-An invalid mapping fails the startup with a `jakarta.data.exceptions.MappingException` that lists every violation:
-
-----
-jakarta.data.exceptions.MappingException:
-Invalid persistence mapping, found 1 problem(s). Fix them or set jnosql.mapping.validation.mode to WARN or OFF:
-  [JNoSQL EMB-003] Embeddable InvalidAccount declares an identifier: id. Remove the identifier mapping; persistent identity belongs to the owning entity.
-----
-
-The runtime validation reports the same rules as the processor with these differences: it sees every discovered class,
-including those on the classpath, but it reads types through reflection, so a converter whose compatibility depends on
-an unresolved generic type is not reported, and declaration-level details such as the source position are not
-available.
-
-The mode is the MicroProfile Config property `jnosql.mapping.validation.mode`, resolved once at startup. It accepts
-`ERROR` (the default), `WARN` and `OFF`; any other value fails the startup with an actionable error.
-
-[source,properties]
-----
-# META-INF/microprofile-config.properties, a system property or an environment variable
-jnosql.mapping.validation.mode=WARN
-----
-
-* `ERROR`: the startup fails with the diagnostics above.
-* `WARN`: each diagnostic is logged as a warning and the application starts as it did before.
-* `OFF`: the additional validation is skipped.
+database connection. The processor only inspects compiler metadata (`TypeElement`, `TypeMirror`, annotation mirrors),
+never loads or instantiates the application classes and never executes converters.
 
 == Compile-time validation with the processor
 
-=== Availability is not activation
+=== Availability and activation
 
-`jnosql-mapping-validator` is a regular dependency of `jnosql-mapping-core`, so it is available transitively to
-applications that use JNoSQL, without declaring it.
-Availability on the classpath does *not* by itself make the compiler run the processor.
-The artifact registers the processor with the standard `META-INF/services/javax.annotation.processing.Processor`
-file, but whether the compiler discovers it from the classpath depends on the compiler:
+`jnosql-mapping-validator` registers the processor with the standard
+`META-INF/services/javax.annotation.processing.Processor` file and is a regular dependency of Mapping Core. An
+application that uses JNoSQL therefore has the processor on its classpath without declaring the validator. The
+dependency only makes the processor available; it contains no runtime validation code that the application executes.
 
-* With the JDK 25 `javac` that was used to verify this guide, a processor found only on the classpath is *not* run.
-  Annotation processing must be requested with `-proc:full`, or the processor placed on the processor path.
-* An explicit processor path (`-processorpath`, or `annotationProcessorPaths` in Maven) activates the processor
-  with the JDK that was tested here, in plain `javac` and in Maven.
+Whether the compiler runs a processor that is only on the classpath depends on the Java version:
 
-On Java 21, `javac` discovers processors from the classpath, so the transitive dependency can activate the validator
-by default. Java 23 and newer require explicit activation, and the compiler defaults are not bypassed. The same code
-base can therefore be validated on one JDK and not on the other unless activation is explicit.
-This repository activates it explicitly (`<proc>full</proc>` in `jnosql-mapping`, with the validator module itself
-excluded because it registers a processor it has not built yet), so its own modules behave the same on both JDKs.
-Applications should do the same: prefer the explicit processor path, which works on every version.
+* *Java 21:* `javac` normally discovers classpath annotation processors automatically, so the validator runs without
+  further configuration.
+* *Java 23 and later, including Java 25:* `javac` no longer runs processors found only on the classpath unless annotation
+  processing is requested explicitly, with `-proc:full` or a processor path. Without it, compilation succeeds and
+  no additional diagnostics are produced.
+* JNoSQL's own Maven compiler configuration (`<proc>full</proc>` in the `jnosql-mapping` parent) is *not* inherited by
+  consumer applications. Each application declares its own activation.
 
-Without annotation processing nothing is reported at compile time, but the runtime validation still rejects the
-invalid mapping at startup. The processor is a way to find the mistake earlier, not a prerequisite.
+References: https://maven.apache.org/plugins/maven-compiler-plugin/examples/annotation-processor.html[Maven Compiler
+Plugin annotation processor examples] and
+https://docs.oracle.com/en/java/javase/25/docs/specs/man/javac.html[the `javac` documentation].
 
-=== Maven
+Applications that do not activate annotation processing, or that disable it with `-proc:none`, do not receive the
+additional diagnostics, and there is no runtime fallback: the startup and the persistence operations validate exactly
+what they validated before.
 
-The coordinates are `org.eclipse.jnosql.mapping:jnosql-mapping-validator`.
-Put it on the processor path of `maven-compiler-plugin`; it is not needed at runtime:
+=== Maven: minimal activation for Java 25
+
+[source,xml]
+----
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <proc>full</proc>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+----
+
+`<proc>full</proc>` is harmless on Java 21, where discovery is already automatic. Then run the build as usual. When
+`jnosql-mapping-core` (or any JNoSQL module that depends on it) is a dependency, nothing else is declared.
+
+=== Maven: explicit processor path (recommended for tighter control)
+
+An explicit processor path chooses exactly which processors run and works the same on every Java version. The
+validator is then declared on the path, and it is not needed at runtime:
 
 [source,xml]
 ----
@@ -101,7 +87,6 @@ Put it on the processor path of `maven-compiler-plugin`; it is not needed at run
     <groupId>org.apache.maven.plugins</groupId>
     <artifactId>maven-compiler-plugin</artifactId>
     <configuration>
-        <release>21</release>
         <annotationProcessorPaths>
             <path>
                 <groupId>org.eclipse.jnosql.mapping</groupId>
@@ -109,16 +94,28 @@ Put it on the processor path of `maven-compiler-plugin`; it is not needed at run
                 <version>${jnosql.version}</version>
             </path>
         </annotationProcessorPaths>
-        <compilerArgs>
-            <arg>-Ajnosql.mapping.validation.mode=ERROR</arg>
-        </compilerArgs>
     </configuration>
 </plugin>
 ----
 
 The processor does not claim any annotation, so other processors, such as the one of JNoSQL Lite, still receive
-them. When `annotationProcessorPaths` is declared, every processor the project needs must be listed in it,
-including those that were previously discovered from the classpath.
+them. When `annotationProcessorPaths` is declared, the classpath is no longer searched for processors, so every
+processor the project needs must be listed in it.
+
+=== Gradle
+
+[source,groovy]
+----
+dependencies {
+    annotationProcessor 'org.eclipse.jnosql.mapping:jnosql-mapping-validator:<version>'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-Ajnosql.mapping.validation.mode=ERROR'
+}
+----
+
+Gradle only runs processors declared in the `annotationProcessor` configuration, so the declaration is required on
+every Java version.
 
 === Plain `javac`
 
@@ -130,8 +127,8 @@ javac -proc:full -processorpath jnosql-mapping-validator.jar \
 
 == Compile-time configuration
 
-The mode of the processor is the compiler option `-Ajnosql.mapping.validation.mode`, the same name as the runtime
-property. There is one option for all rules; there are no per-category options.
+The mode is the compiler option `-Ajnosql.mapping.validation.mode`. There is one option for all rules, mapping and
+repository alike; there are no per-category options and no runtime property.
 
 [cols="1,4"]
 |===
@@ -148,24 +145,62 @@ Any other value is a compiler error:
 error: [JNoSQL] Invalid value 'LOUD' for the configuration property 'jnosql.mapping.validation.mode'. Supported values: ERROR, WARN, OFF. Pass it as -Ajnosql.mapping.validation.mode=<mode>.
 ----
 
-The compiler option applies to the compilation and the MicroProfile property applies to the running application;
-set both when you want the same mode in each.
-
-=== Maven examples
+=== Configurable Maven mode
 
 [source,xml]
 ----
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=ERROR</arg></compilerArgs>
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=WARN</arg></compilerArgs>
-<compilerArgs><arg>-Ajnosql.mapping.validation.mode=OFF</arg></compilerArgs>
+<properties>
+    <jnosql.mapping.validation.mode>ERROR</jnosql.mapping.validation.mode>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <proc>full</proc>
+                <compilerArgs>
+                    <arg>-Ajnosql.mapping.validation.mode=${jnosql.mapping.validation.mode}</arg>
+                </compilerArgs>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
 ----
 
-All three were compiled in a consuming Maven project: `ERROR` failed the build with the diagnostics shown below,
-`WARN` and `OFF` produced a successful build (`WARN` printed the same text as warnings).
+Override the mode from the command line:
+
+[source,shell]
+----
+mvn clean verify -Djnosql.mapping.validation.mode=WARN
+mvn clean verify -Djnosql.mapping.validation.mode=OFF
+----
+
+=== Verified scenarios
+
+An independent Maven application declaring only `jnosql-mapping-core` was compiled with an invalid entity (two
+identifiers) and an invalid repository (`@OrderBy("unknown")`), and then with valid declarations:
+
+[cols="3,3"]
+|===
+| Scenario | Result
+
+| Java 21, no activation configured (classpath discovery) | Invalid declarations failed the build with the diagnostics.
+| Java 21, `<proc>full</proc>` | Failed the build.
+| Java 25, `<proc>full</proc>`, `ERROR` | Failed the build.
+| Java 25, `<proc>full</proc>`, `WARN` | Succeeded with the same text as compiler warnings.
+| Java 25, `<proc>full</proc>`, `OFF` | Succeeded with no diagnostics.
+| Java 25, explicit `annotationProcessorPaths` | Failed the build (and succeeded in `WARN`).
+| Java 25, no activation | Succeeded with no additional diagnostics, as documented above.
+| Valid declarations, Java 21 and Java 25 | Compiled successfully.
+|===
+
+The JDKs were Temurin 21.0.12 and 25.0.5.1; Gradle was not run here.
 
 == Migration
 
-Declarations that the runtime tolerated before can now fail the build in the default `ERROR` mode, which is the
+Declarations that were tolerated before can now fail the build in the default `ERROR` mode, which is the
 intended behavior change. To adopt the processor in an existing application:
 
 . Activate it with `-Ajnosql.mapping.validation.mode=WARN` and build.
@@ -290,8 +325,8 @@ separator is assumed. A logical path (`address.country.code`) is kept apart from
 
 == Repository validation
 
-Jakarta Data repositories (`jakarta.data.repository.Repository`) are validated by the same two mechanisms, the same
-rules, the same diagnostics and the same property. This is validation of the *declaration*: no query is executed, no
+Jakarta Data repositories (`jakarta.data.repository.Repository`) are validated by the same annotation processor, with the same
+diagnostics and the same compiler option. This is validation of the *declaration*: no query is executed, no
 database is contacted and driver-specific capabilities are not checked.
 
 === Scope
@@ -365,26 +400,20 @@ correction, for example:
 
 === Configuration and activation
 
-Repository validation uses the existing `jnosql.mapping.validation.mode` property (`ERROR` by default, `WARN`, `OFF`)
-and, for the compiler, `-Ajnosql.mapping.validation.mode`. There is no separate repository property. `OFF` skips
-discovery, declaration reading, parsing and rule execution. Validation runs once at startup and never on repository
-invocations. Compile-time validation needs the same explicit activation as entity validation (see
-<<Availability is not activation>>), on Java 21 and Java 25 alike, in the application's own build; the compiler also
+Repository validation uses the same compiler option, `-Ajnosql.mapping.validation.mode` (`ERROR` by default, `WARN`,
+`OFF`). There is no separate repository option. `OFF` skips declaration reading, parsing and rule execution. Nothing
+runs at startup or on repository invocations. Repository validation needs the same explicit activation as entity
+validation (see <<Availability is not activation>>), on Java 21 and Java 25 alike, in the application's own build; the compiler also
 needs the `jakarta.data` API on its classpath, which Jakarta Data applications already have. A repository and its
 entity may be compiled in different modules; the compiler reads the entity from the classpath.
 
 === Migration
 
-Repositories that used to start may now be rejected in `ERROR` mode. Start with `WARN` (property or compiler option),
+Repositories that used to start may now be rejected in `ERROR` mode. Start with `-Ajnosql.mapping.validation.mode=WARN`,
 fix the reported methods, then return to `ERROR`.
 
 === Repository limitations
 
-* *Discovery at startup.* Startup uses the repositories found by the mapping implementation's class scanner. The
-  reflection scanner keeps a repository only if it belongs to JNoSQL and its entity is `@Entity`, so a JNoSQL-owned
-  repository whose entity is not annotated is validated by the processor only. No extra classpath scanning is added.
-* *Parameter names.* At runtime, names need the `-parameters` compiler option (or `@Param`); otherwise bound named
-  parameters in annotated queries are reported.
 * *Record-component `@Select`.* Selection annotations on record components are not validated.
 * *`@Query` modifiers.* `@OrderBy` and `@First` on `@Query` methods are not validated.
 * *Dynamic values.* Restriction values and query parameters are never evaluated.
@@ -442,6 +471,4 @@ independent hierarchies reusing a discriminator value, and a grouping embeddable
 * *Identifier requirement.* ID-001 is not enforced (see above).
 * *Query validation.* Standalone query expression validation is not part of this feature (issue 861); annotated
   queries are validated only as repository method declarations.
-* *Runtime sees reflected types.* Generic type variables and converter compatibility that depend on them are not
-  resolved at runtime, so they are skipped rather than reported.
 * *Activation.* Classpath discovery depends on the JDK; see <<Availability is not activation>>.

@@ -24,7 +24,7 @@ import java.util.Map;
 
 
 @Entity
-public class Actor extends Person {
+public class Actor extends BasePerson {
 
     @Column
     private Map<String, String> movieCharacter;

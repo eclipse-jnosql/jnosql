@@ -122,6 +122,20 @@ class PersistenceValidationProcessorTest {
     }
 
     @Test
+    @DisplayName("Should downgrade ENT-002 to a warning in WARN mode and ignore it in OFF mode")
+    void shouldHonourModesForConflictingRoles() throws Exception {
+        String declaration = "@Entity @MappedSuperclass class Product { @Id String id; }";
+
+        Outcome warn = compile("WARN", declaration);
+        Outcome off = compile("OFF", declaration);
+
+        assertThat(warn.success()).isTrue();
+        assertThat(warn.warnings()).singleElement().asString().contains("[JNoSQL ENT-002]");
+        assertThat(off.success()).isTrue();
+        assertThat(off.warnings()).isEmpty();
+    }
+
+    @Test
     @DisplayName("Should report ENT-003 for an interface entity")
     void shouldReportUnsupportedKind() throws Exception {
         Outcome outcome = compile("ERROR", "@Entity interface Contract { }");

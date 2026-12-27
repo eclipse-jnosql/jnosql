@@ -14,20 +14,7 @@
  */
 package org.eclipse.jnosql.mapping.validator.processor;
 
-import jakarta.data.repository.CrudRepository;
-import jakarta.data.repository.Find;
-import jakarta.data.repository.First;
-import jakarta.data.repository.OrderBy;
-import jakarta.data.repository.Query;
-import jakarta.data.repository.Repository;
-import jakarta.data.repository.Param;
-import jakarta.nosql.Column;
-import jakarta.nosql.Entity;
-import jakarta.nosql.Id;
-import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
-import org.eclipse.jnosql.mapping.validator.diagnostic.ValidationViolation;
 import org.eclipse.jnosql.mapping.validator.processor.ProcessorCompilation.Outcome;
-import org.eclipse.jnosql.mapping.validator.runtime.RuntimeMappingValidator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +27,6 @@ import java.io.IOException;
 import java.io.Writer;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -194,40 +180,17 @@ class RepositoryProcessorTest {
     }
 
     @Test
-    @DisplayName("Should report the same diagnostics at compile time and at startup")
-    void shouldBeConsistentWithStartup() throws Exception {
-        Set<String> compiled = ProcessorCompilation.compile(null, INVALID).jnosqlErrors().stream()
-                .map(RepositoryProcessorTest::withoutLocation).collect(Collectors.toSet());
-        Set<String> started = RuntimeMappingValidator.of(ValidationMode.ERROR).validateRepositories(List.of(Invalid.class)).stream()
-                .map(ValidationViolation::message).collect(Collectors.toSet());
+    @DisplayName("Should keep inherited methods that a child only overloads")
+    void shouldNotHideOverloadedInheritedMethods() throws Exception {
+        Outcome outcome = ProcessorCompilation.compile(null, PERSON + """
+                interface Base extends BasicRepository<Person, String> {
+                    @Find @OrderBy("missing") List<Person> lookup(String name);
+                }
+                @Repository interface Overloading extends Base {
+                    @Find List<Person> lookup(int age);
+                }
+                """);
 
-        assertThat(compiled).isNotEmpty().containsExactlyInAnyOrderElementsOf(started);
-    }
-
-    private static String withoutLocation(String message) {
-        return message.substring(message.indexOf("[JNoSQL"));
-    }
-
-    @Entity
-    public static class Person {
-        @Id
-        String id;
-        @Column
-        String name;
-        @Column
-        int age;
-    }
-
-    @Repository
-    interface Invalid extends CrudRepository<Person, String> {
-        @Find
-        @OrderBy("unknown")
-        List<Person> ordered();
-
-        @Find
-        @First(0)
-        List<Person> invalidLimit();
-
-        List<Person> findByMissing(String value);
+        assertThat(outcome.errorsOf("MOD-001")).hasSize(1);
     }
 }

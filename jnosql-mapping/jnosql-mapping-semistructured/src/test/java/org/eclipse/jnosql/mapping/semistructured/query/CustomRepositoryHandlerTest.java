@@ -626,10 +626,10 @@ class CustomRepositoryHandlerTest {
         Mockito.verify(template).select(Mockito.any(SelectQuery.class));
     }
 
-    @DisplayName("Should delete by name")
+    @DisplayName("Should delete by active")
     @Test
-    void shouldDeleteByName() {
-        tasks.deleteByName("name");
+    void shouldDeleteByActive() {
+        tasks.deleteByActive(true);
         Mockito.verify(template).delete(Mockito.any(DeleteQuery.class));
     }
 

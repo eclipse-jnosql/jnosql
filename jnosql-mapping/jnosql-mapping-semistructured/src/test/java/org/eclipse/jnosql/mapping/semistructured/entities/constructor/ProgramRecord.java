@@ -16,11 +16,10 @@ package org.eclipse.jnosql.mapping.semistructured.entities.constructor;
 
 import jakarta.nosql.Column;
 import jakarta.nosql.Embeddable;
-import jakarta.nosql.Id;
 
 import java.util.Map;
 
 @Embeddable
-public record ProgramRecord(@Id String name, @Column Map<String, String> socialMedia) {
+public record ProgramRecord(@Column("_id") String name, @Column Map<String, String> socialMedia) {
 
 }

@@ -38,8 +38,6 @@ public interface ComicBookRepository extends NoSQLRepository<ComicBook, String> 
 
     void deleteByName(String name);
 
-    int deleteByYear(int year);
-
 
     CursoredPage<ComicBook> findByName(String name, PageRequest page);
 
@@ -48,10 +46,6 @@ public interface ComicBookRepository extends NoSQLRepository<ComicBook, String> 
 
     @Query("FROM ComicBook WHERE name = :name")
     CursoredPage<ComicBook> query(@Param("name") String name, PageRequest page);
-
-    @Find
-    CursoredPage<ComicBook> invalidCursor(@By("name") String name);
-
 
     @Delete
     void delete(ComicBook comicBook);

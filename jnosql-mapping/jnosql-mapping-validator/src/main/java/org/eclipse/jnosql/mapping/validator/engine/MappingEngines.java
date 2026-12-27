@@ -34,7 +34,7 @@ import java.util.Objects;
 
 /**
  * The engines that validate the persistence mapping declarations, composed once for a validation mode.
- * It is shared by the compile-time processor and the runtime validation, so both apply the same rules.
+ * It is used by the compile-time processor.
  * Internal implementation; not part of the supported API.
  *
  * @param entity      validates one entity, mapped superclass or embeddable declaration

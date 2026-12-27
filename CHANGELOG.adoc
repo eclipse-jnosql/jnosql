@@ -29,7 +29,7 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 === Added
 
-- Add the `jnosql-mapping-validator` module, which validates entity, identifier, constructor, attribute, converter, inheritance and embeddable declarations. Mapping Core runs it at startup for every application, and it is also an optional annotation processor for compile-time feedback. The mode is `jnosql.mapping.validation.mode` (`ERROR` by default, `WARN` or `OFF`), a MicroProfile property at runtime and `-Ajnosql.mapping.validation.mode` at compile time; declarations that were previously tolerated can now fail the startup or the build. See `PERSISTENCE-VALIDATION.adoc`
+- Add the `jnosql-mapping-validator` module, an annotation processor that validates entity, identifier, constructor, attribute, converter, inheritance, embeddable and Jakarta Data repository declarations at compile time only. The mode is the compiler option `-Ajnosql.mapping.validation.mode` (`ERROR` by default, `WARN` or `OFF`); the processor needs explicit activation on Java 23 and later, and declarations that were previously tolerated can now fail the build. Startup and runtime behavior are unchanged. See `PERSISTENCE-VALIDATION.adoc`
 - Add the time-series fluent query API to `TimeSeriesTemplate` with `latest`, `earliest`, `since`, `until` and `last` operations
 - Add the `jnosql-mapping-timeseries` module with `TimeSeriesTemplate`, repository, CDI, and configuration support
 - Add CDI interceptor support to semistructured and key-value repositories

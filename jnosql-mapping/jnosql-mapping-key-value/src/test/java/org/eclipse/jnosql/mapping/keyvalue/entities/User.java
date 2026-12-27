@@ -14,6 +14,7 @@
  */
 package org.eclipse.jnosql.mapping.keyvalue.entities;
 
+import jakarta.nosql.Column;
 import jakarta.nosql.Entity;
 import jakarta.nosql.Id;
 
@@ -26,8 +27,10 @@ public class User {
     @Id
     private String nickname;
 
+    @Column
     private String name;
 
+    @Column
     private int age;
 
     public User(String nickname, String name, int age) {

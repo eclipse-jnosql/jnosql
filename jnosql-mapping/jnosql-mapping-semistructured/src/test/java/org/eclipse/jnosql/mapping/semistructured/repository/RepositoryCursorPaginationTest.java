@@ -66,7 +66,7 @@ public class RepositoryCursorPaginationTest extends AbstractRepositoryTest {
     @Test
     @DisplayName("Should throw IllegalArgumentException when method signature is invalid")
     void shouldGetInvalidCursor() {
-        Assertions.assertThatThrownBy(() ->  comicBookRepository.invalidCursor("cursor"))
+        Assertions.assertThatThrownBy(() ->  invalidComicBookRepository.invalidCursor("cursor"))
                 .isInstanceOf(IllegalArgumentException.class);
 
     }

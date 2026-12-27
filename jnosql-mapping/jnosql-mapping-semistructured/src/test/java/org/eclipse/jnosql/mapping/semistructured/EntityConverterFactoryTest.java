@@ -1006,7 +1006,7 @@ class EntityConverterFactoryTest {
             var subDocument = element.get(new TypeReference<List<Element>>() {
             });
             softly.assertThat(subDocument).isNotNull().hasSize(2);
-            softly.assertThat(subDocument.get(0).name()).isEqualTo(ID);
+            softly.assertThat(subDocument.get(0).name()).isEqualTo("_id");
             softly.assertThat(subDocument.get(1).name()).isEqualTo("socialMedia");
         });
     }
@@ -1019,7 +1019,7 @@ class EntityConverterFactoryTest {
         communication.add(ID, "Computer");
         communication.add("programs", List.of(
                 Element.of("Renamer", List.of(
-                        Element.of(ID, "Renamer"),
+                        Element.of("_id", "Renamer"),
                         Element.of("socialMedia", Map.of("twitter", "x"))
                 ))
         ));
@@ -1067,7 +1067,7 @@ class EntityConverterFactoryTest {
             var subDocument = element.get(new TypeReference<List<Element>>() {
             });
             softly.assertThat(subDocument).isNotNull().hasSize(2);
-            softly.assertThat(subDocument.get(0).name()).isEqualTo(ID);
+            softly.assertThat(subDocument.get(0).name()).isEqualTo("_id");
             softly.assertThat(subDocument.get(1).name()).isEqualTo("socialMedia");
 
             var element2 = elements.stream().filter(e -> e.name().equals("Java")).findFirst().orElseThrow();
@@ -1075,7 +1075,7 @@ class EntityConverterFactoryTest {
             var subDocument2 = element2.get(new TypeReference<List<Element>>() {
             });
             softly.assertThat(subDocument2).isNotNull().hasSize(2);
-            softly.assertThat(subDocument2.get(0).name()).isEqualTo(ID);
+            softly.assertThat(subDocument2.get(0).name()).isEqualTo("_id");
             softly.assertThat(subDocument2.get(1).name()).isEqualTo("socialMedia");
         });
     }
@@ -1088,11 +1088,11 @@ class EntityConverterFactoryTest {
         communication.add(ID, "Computer");
         communication.add("programs", List.of(
                 Element.of("Renamer", List.of(
-                        Element.of(ID, "Renamer"),
+                        Element.of("_id", "Renamer"),
                         Element.of("socialMedia", Map.of("twitter", "x"))
                 )),
                 Element.of("Java", List.of(
-                        Element.of(ID, "Java"),
+                        Element.of("_id", "Java"),
                         Element.of("socialMedia", Map.of("instagram", "insta"))
                 ))
         ));

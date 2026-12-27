@@ -25,7 +25,7 @@ import jakarta.data.repository.Select;
 import java.util.List;
 
 @Repository
-public interface PhotoSocialMediaRepository extends BasicRepository<PhotoSocialMedia, Long> {
+public interface PhotoSocialMediaRepository extends BasicRepository<PhotoSocialMedia, String> {
 
     List<ComicBook> findByName(String name);
 

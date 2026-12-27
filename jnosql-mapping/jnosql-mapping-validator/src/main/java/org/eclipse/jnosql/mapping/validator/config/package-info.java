@@ -13,7 +13,7 @@
  *   Otavio Santana
  */
 /**
- * The shared validation mode vocabulary. Reading the configuration belongs to the integration layer.
+ * The shared validation mode vocabulary. The mode is read from the annotation processor option.
  * Internal implementation; not part of the supported API.
  */
 package org.eclipse.jnosql.mapping.validator.config;
