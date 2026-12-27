@@ -26,11 +26,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
- * Validates the mapped classes of an application with the configured {@link MappingConfigurations#VALIDATION_MODE}
+ * Validates the mapped classes and repositories of an application with the configured {@link MappingConfigurations#VALIDATION_MODE}
  * and applies the reporting policy: {@code ERROR} rejects an invalid mapping with a {@link MappingException},
  * {@code WARN} logs each diagnostic and {@code OFF} skips the validation before any class is read.
  * The mode is resolved once, when the instance is created.
@@ -41,10 +42,17 @@ public final class PersistenceValidation {
 
     private final ValidationMode mode;
     private final Function<Collection<Class<?>>, List<ValidationViolation>> validator;
+    private final Function<Collection<Class<?>>, List<ValidationViolation>> repositoryValidator;
 
     PersistenceValidation(ValidationMode mode, Function<Collection<Class<?>>, List<ValidationViolation>> validator) {
+        this(mode, validator, repositories -> List.of());
+    }
+
+    PersistenceValidation(ValidationMode mode, Function<Collection<Class<?>>, List<ValidationViolation>> validator,
+                          Function<Collection<Class<?>>, List<ValidationViolation>> repositoryValidator) {
         this.mode = mode;
         this.validator = validator;
+        this.repositoryValidator = repositoryValidator;
     }
 
     /**
@@ -59,7 +67,8 @@ public final class PersistenceValidation {
         String value = settings.get(MappingConfigurations.VALIDATION_MODE, String.class).orElse(null);
         try {
             ValidationMode mode = ValidationMode.resolve(value);
-            return new PersistenceValidation(mode, RuntimeMappingValidator.of(mode)::validate);
+            RuntimeMappingValidator runtime = RuntimeMappingValidator.of(mode);
+            return new PersistenceValidation(mode, runtime::validate, runtime::validateRepositories);
         } catch (ValidationConfigurationException exception) {
             throw new MappingException(exception.getMessage(), exception);
         }
@@ -73,10 +82,26 @@ public final class PersistenceValidation {
      */
     public void validate(Collection<Class<?>> classes) {
         Objects.requireNonNull(classes, "classes is required");
-        if (!mode.isEnabled()) {
-            return;
+        if (mode.isEnabled()) {
+            report("Invalid persistence mapping", validator.apply(classes));
         }
-        List<ValidationViolation> violations = validator.apply(classes);
+    }
+
+    /**
+     * Validates the repository interfaces and applies the configured policy. The repositories are only discovered when
+     * the validation is enabled, so {@code OFF} adds no discovery, reading or parsing.
+     *
+     * @param repositories supplies the repository interfaces, called at most once
+     * @throws MappingException in {@code ERROR} mode, listing every violation, when a repository is invalid
+     */
+    public void validateRepositories(Supplier<Collection<Class<?>>> repositories) {
+        Objects.requireNonNull(repositories, "repositories is required");
+        if (mode.isEnabled()) {
+            report("Invalid repository declaration", repositoryValidator.apply(repositories.get()));
+        }
+    }
+
+    private void report(String title, List<ValidationViolation> violations) {
         if (violations.isEmpty()) {
             return;
         }
@@ -84,7 +109,7 @@ public final class PersistenceValidation {
             violations.forEach(violation -> LOGGER.warning(violation.message()));
             return;
         }
-        throw new MappingException("Invalid persistence mapping, found " + violations.size() + " problem(s). Fix them or set "
+        throw new MappingException(title + ", found " + violations.size() + " problem(s). Fix them or set "
                 + ValidationMode.PROPERTY + " to WARN or OFF:" + violations.stream()
                 .map(violation -> System.lineSeparator() + "  " + violation.message())
                 .collect(Collectors.joining()));
