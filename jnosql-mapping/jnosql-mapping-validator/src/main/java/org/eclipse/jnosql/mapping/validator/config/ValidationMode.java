@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 /**
  * How the persistence validation reacts to the violations it finds. The mode is shared by the
  * mapping, repository and query validation and is configured with the {@value #PROPERTY} property.
- * Reading the property belongs to the integration layer; this type only defines the vocabulary.
+ * At compile time it is passed to the annotation processor as {@code -Ajnosql.mapping.validation.mode}.
  * Internal implementation; not part of the supported API.
  */
 public enum ValidationMode {
