@@ -29,7 +29,7 @@ public class BookUser {
     @Id
     private final String nickname;
 
-    @Column("native_name")
+    @Column
     private final String name;
 
     @Column
