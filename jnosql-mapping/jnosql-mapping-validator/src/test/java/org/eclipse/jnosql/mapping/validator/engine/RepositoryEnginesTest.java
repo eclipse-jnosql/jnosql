@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RepositoryEnginesTest {
 
     private static final RepositoryDeclaration REPOSITORY = new RepositoryDeclaration("com.acme.PersonRepository", "",
-            List.of(), List.of(), List.of(), true, java.util.Map.of());
+            List.of(), List.of(), List.of(), true, java.util.Map.of(), List.of(), java.util.Map.of());
 
     @ParameterizedTest
     @EnumSource(ValidationMode.class)
