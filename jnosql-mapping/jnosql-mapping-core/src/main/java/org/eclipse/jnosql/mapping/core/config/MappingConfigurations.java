@@ -98,6 +98,12 @@ public enum MappingConfigurations implements Supplier<String> {
      */
     REPOSITORY_ASYNC_EXECUTOR("jnosql.repository.async.executor"),
     /**
+     * Selects how the persistence mapping validation reacts to an invalid mapping when the entity metadata is
+     * initialized: {@code ERROR} rejects it and is the default, {@code WARN} logs an actionable warning and
+     * {@code OFF} skips the additional validation. Any other value is a configuration error.
+     */
+    VALIDATION_MODE("jnosql.mapping.validation.mode"),
+    /**
      * Defines the thread count of the JNoSQL-owned platform-thread executor used by asynchronous repository methods,
      * those declared with {@link java.util.concurrent.CompletionStage} or {@link java.util.concurrent.CompletableFuture}.
      * It is ignored when a {@code RepositoryAsyncExecutor} provider is registered or when
