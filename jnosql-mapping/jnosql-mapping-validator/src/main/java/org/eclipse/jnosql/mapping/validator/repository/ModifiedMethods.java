@@ -15,6 +15,8 @@
 package org.eclipse.jnosql.mapping.validator.repository;
 
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
+import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +37,7 @@ final class ModifiedMethods {
         for (AutomaticQuery query : AutomaticQueries.of(repository)) {
             if (query.find()) {
                 methods.add(new ModifiedMethod(repository, query.method(), ModifiedMethod.Operation.FIND, query.entity().isEmpty() ? "" : query.entityName(),
-                        query.attributes(), null, entities.substituted(query.method(), query.method().returnType())));
+                        query.attributes(), null, entities.substituted(query.method(), query.method().returnType()), parameters(entities, query.method())));
             }
         }
         for (DerivedQuery query : DerivedQueries.of(repository)) {
@@ -43,12 +45,17 @@ final class ModifiedMethods {
                 ModifiedMethod.Operation operation = query.parsed().action() == DerivedAction.FIND
                         ? ModifiedMethod.Operation.DERIVED_FIND : ModifiedMethod.Operation.DERIVED_OTHER;
                 methods.add(new ModifiedMethod(repository, query.method(), operation, query.entity(), query.attributes(), query.parsed(),
-                        entities.substituted(query.method(), query.method().returnType())));
+                        entities.substituted(query.method(), query.method().returnType()), parameters(entities, query.method())));
             }
         }
         for (AnnotatedQuery query : AnnotatedQueries.of(repository)) {
-            methods.add(new ModifiedMethod(repository, query.method(), ModifiedMethod.Operation.QUERY, "", query.attributes(), null, query.returnType()));
+            methods.add(new ModifiedMethod(repository, query.method(), ModifiedMethod.Operation.QUERY, "", query.attributes(), null, query.returnType(),
+                    parameters(entities, query.method())));
         }
         return methods;
+    }
+
+    private static List<TypeSignature> parameters(RepositoryEntities entities, RepositoryMethod method) {
+        return method.parameters().stream().map(parameter -> entities.substituted(method, parameter.type())).toList();
     }
 }
