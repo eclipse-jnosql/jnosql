@@ -196,7 +196,7 @@ class CriteriaConditionTest {
         @DisplayName("Should return a readable toString showing the comparison")
         void shouldReturnNonEmptyToStringContainingCondition() {
             var c = CriteriaCondition.gt(el("age", 18));
-            assertThat(c.toString()).isEqualTo("age > 18");
+            assertThat(c).hasToString("age > 18");
         }
 
 

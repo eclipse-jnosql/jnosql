@@ -29,6 +29,12 @@ import java.util.Objects;
  */
 public record ReferenceToken(String value) {
 
+    /**
+     * Creates the token.
+     *
+     * @param value the provider-defined reference expression
+     * @throws NullPointerException when the value is null
+     */
     public ReferenceToken {
         Objects.requireNonNull(value, "value must not be null");
     }

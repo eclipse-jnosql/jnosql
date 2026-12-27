@@ -33,6 +33,8 @@ public final class Params {
 
 
     /**
+     * Tells whether there are parameters.
+     *
      * @return if the params list is not empty
      */
     public boolean isNotEmpty() {
@@ -76,6 +78,8 @@ public final class Params {
     }
 
     /**
+     * Lists the parameter names.
+     *
      * @return the parameters name at the params
      */
     public List<String> getParametersNames() {

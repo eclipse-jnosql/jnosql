@@ -22,6 +22,8 @@ public final class ParameterFormatter {
     }
 
     /**
+     * Formats a named parameter.
+     *
      * @param name the parameter name without prefix
      * @return the named parameter, for example {@code :name}
      */
@@ -30,6 +32,8 @@ public final class ParameterFormatter {
     }
 
     /**
+     * Formats a positional parameter.
+     *
      * @param position the one-based parameter position
      * @return the positional parameter, for example {@code ?1}
      */

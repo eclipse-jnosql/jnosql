@@ -137,7 +137,8 @@ class QueryRepresentationTest {
         var parser = new UpdateParser();
         var query = parser.apply("UPDATE Product SET name = UPPER(name) WHERE id = :id");
         var hash = query.hashCode();
-        assertThat(query.toString()).isEqualTo(query.toString());
+        var representation = query.toString();
+        assertThat(query).hasToString(representation);
         assertThat(query.hashCode()).isEqualTo(hash);
         assertThat(query).isEqualTo(query);
         assertThat(query.set()).hasSize(1);

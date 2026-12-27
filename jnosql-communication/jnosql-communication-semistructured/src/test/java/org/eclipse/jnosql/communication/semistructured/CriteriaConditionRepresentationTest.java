@@ -163,7 +163,7 @@ class CriteriaConditionRepresentationTest {
     void shouldKeepReadOnly() {
         var condition = CriteriaCondition.readOnly(CriteriaCondition.and(eq("a", 1), eq("b", 2)));
         assertThat(condition).hasToString("a = 1 AND b = 2");
-        assertThatThrownBy(() -> condition.negate())
+        assertThatThrownBy(condition::negate)
                 .isInstanceOf(IllegalStateException.class);
     }
 

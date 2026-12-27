@@ -132,7 +132,7 @@ class QueryConditionRepresentationTest {
         var condition = condition("a = 1 OR (b = 2 AND c = 3)");
         var before = condition.rightOperand();
         var text = condition.toString();
-        assertThat(condition.toString()).isEqualTo(text);
+        assertThat(condition).hasToString(text);
         assertThat(condition.rightOperand()).isSameAs(before);
         assertThat(new DefaultQueryCondition(QueryPath.of("a"), Condition.EQUALS, NumberQueryValue.of(1)).name())
                 .isEqualTo("a");
