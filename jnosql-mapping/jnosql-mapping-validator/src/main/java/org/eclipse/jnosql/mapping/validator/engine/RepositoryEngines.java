@@ -16,8 +16,8 @@ package org.eclipse.jnosql.mapping.validator.engine;
 
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
+import org.eclipse.jnosql.mapping.validator.repository.RepositoryValidationRules;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -38,6 +38,6 @@ public record RepositoryEngines(ValidationEngine<RepositoryDeclaration> reposito
      */
     public static RepositoryEngines of(ValidationMode mode) {
         Objects.requireNonNull(mode, "mode is required");
-        return new RepositoryEngines(ValidationEngine.of(mode, List.of()));
+        return new RepositoryEngines(ValidationEngine.of(mode, RepositoryValidationRules.rules()));
     }
 }
