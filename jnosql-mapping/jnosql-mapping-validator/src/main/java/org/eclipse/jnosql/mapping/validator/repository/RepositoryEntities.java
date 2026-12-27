@@ -14,7 +14,6 @@
  */
 package org.eclipse.jnosql.mapping.validator.repository;
 
-import org.eclipse.jnosql.mapping.validator.model.AnnotationDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.MethodKind;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
@@ -23,7 +22,6 @@ import org.eclipse.jnosql.mapping.validator.repository.EntityResolution.Status;
 
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -39,14 +37,14 @@ final class RepositoryEntities {
             "java.util.Optional", "java.util.stream.Stream", "jakarta.data.page.Page", "jakarta.data.page.CursoredPage",
             "java.util.concurrent.CompletionStage", "java.util.concurrent.CompletableFuture");
 
-    private enum TypeKind { ENTITY, OTHER, UNKNOWN }
-
     private final RepositoryDeclaration repository;
+    private final EntityTypes types;
     private final GenericHierarchy hierarchy;
     private final EntityResolution primary;
 
     RepositoryEntities(RepositoryDeclaration repository, GenericHierarchy hierarchy) {
         this.repository = repository;
+        this.types = new EntityTypes(repository.typeAnnotations());
         this.hierarchy = hierarchy;
         this.primary = resolvePrimary();
     }
@@ -74,7 +72,7 @@ final class RepositoryEntities {
      */
     EntityResolution of(RepositoryMethod method, Optional<String> querySource) {
         return switch (RepositoryMethodClassifier.classify(repository, method)) {
-            case LIFECYCLE -> lifecycle(method);
+            case LIFECYCLE -> operation(method);
             case PARAMETER_BASED -> targeted(method, method.annotation(FIND).flatMap(find -> find.value("value")).map(RepositoryEntities::className));
             case QUERY_BY_METHOD_NAME -> targeted(method, Optional.empty());
             case EXPLICIT_QUERY -> querySource.isPresent() ? targeted(method, querySource) : EntityResolution.of(Status.NOT_REQUIRED, "");
@@ -82,12 +80,43 @@ final class RepositoryEntities {
         };
     }
 
+    /**
+     * Returns the operands, special parameters and return type of a lifecycle or delete method, with the type
+     * variables of the inherited interfaces substituted.
+     *
+     * @param method the repository method
+     * @return the signature
+     */
+    LifecycleSignature signature(RepositoryMethod method) {
+        List<TypeSignature> parameters = method.parameters().stream().map(parameter -> substituted(method, parameter.type())).toList();
+        return new LifecycleSignature(parameters, substituted(method, method.returnType()), types);
+    }
+
+    private EntityResolution operation(RepositoryMethod method) {
+        EntityResolution contribution = contribution(method);
+        return contribution.status() == Status.NOT_REQUIRED ? primary : contribution;
+    }
+
+    private EntityResolution contribution(RepositoryMethod method) {
+        boolean delete = OperationAnnotation.effectiveOn(method).filter(OperationAnnotation.DELETE::equals).isPresent();
+        if (!delete) {
+            return lifecycle(method);
+        }
+        return switch (signature(method).deletion()) {
+            case PARAMETER_BASED -> EntityResolution.of(Status.NOT_REQUIRED, "");
+            case UNDETERMINED -> EntityResolution.of(Status.UNRESOLVED, "deletion parameters");
+            case LIFECYCLE -> lifecycle(method);
+        };
+    }
+
     private EntityResolution lifecycle(RepositoryMethod method) {
-        if (method.parameters().isEmpty()) {
+        Optional<TypeSignature> operand = method.parameters().stream().map(parameter -> substituted(method, parameter.type()))
+                .filter(type -> !LifecycleSignature.isSpecial(type)).findFirst();
+        if (operand.isEmpty()) {
             return EntityResolution.of(Status.UNRESOLVED, "no parameter");
         }
-        TypeSignature type = unwrap(substituted(method, method.parameters().get(0).type()));
-        return switch (kindOf(type)) {
+        TypeSignature type = unwrap(operand.get());
+        return switch (types.kindOf(type)) {
             case ENTITY -> EntityResolution.resolved(type.type().name(), "parameter " + type.displayName());
             case OTHER -> EntityResolution.of(Status.INVALID, "parameter type " + type.displayName() + " is not a Jakarta NoSQL entity");
             case UNKNOWN -> EntityResolution.of(Status.UNRESOLVED, "parameter type " + type.displayName());
@@ -96,7 +125,7 @@ final class RepositoryEntities {
 
     private EntityResolution targeted(RepositoryMethod method, Optional<String> explicit) {
         TypeSignature returned = unwrap(substituted(method, method.returnType()));
-        TypeKind returnKind = kindOf(returned);
+        EntityTypes.Kind returnKind = types.kindOf(returned);
         if (explicit.isPresent()) {
             return explicit(explicit.get(), returned, returnKind);
         }
@@ -107,11 +136,11 @@ final class RepositoryEntities {
         };
     }
 
-    private EntityResolution explicit(String declared, TypeSignature returned, TypeKind returnKind) {
-        return switch (kindOfName(declared)) {
+    private EntityResolution explicit(String declared, TypeSignature returned, EntityTypes.Kind returnKind) {
+        return switch (types.kindOfName(declared)) {
             case OTHER -> EntityResolution.of(Status.INVALID, declared + " is not a Jakarta NoSQL entity");
             case UNKNOWN -> EntityResolution.of(Status.UNRESOLVED, declared);
-            case ENTITY -> returnKind == TypeKind.ENTITY && !returned.type().name().equals(declared)
+            case ENTITY -> returnKind == EntityTypes.Kind.ENTITY && !returned.type().name().equals(declared)
                     ? EntityResolution.of(Status.CONTRADICTORY, "declares " + declared + " but returns " + returned.displayName())
                     : EntityResolution.resolved(declared, "declared " + declared);
         };
@@ -122,7 +151,7 @@ final class RepositoryEntities {
         boolean unresolved = !hierarchy.complete();
         for (TypeSignature builtIn : hierarchy.builtIns()) {
             Optional<TypeSignature> entity = builtIn.arguments().stream().findFirst();
-            if (entity.isPresent() && kindOf(entity.get()) == TypeKind.ENTITY) {
+            if (entity.isPresent() && types.kindOf(entity.get()) == EntityTypes.Kind.ENTITY) {
                 entities.add(entity.get().type().name());
             } else {
                 unresolved = true;
@@ -132,7 +161,7 @@ final class RepositoryEntities {
             for (RepositoryMethod method : repository.methods()) {
                 EntityResolution resolution = method.kind() == MethodKind.ABSTRACT
                         && RepositoryMethodClassifier.classify(repository, method) == RepositoryMethodKind.LIFECYCLE
-                        ? lifecycle(method) : EntityResolution.of(Status.NOT_REQUIRED, "");
+                        ? contribution(method) : EntityResolution.of(Status.NOT_REQUIRED, "");
                 if (resolution.isResolved()) {
                     entities.add(resolution.entity());
                 } else if (resolution.status() == Status.UNRESOLVED) {
@@ -167,22 +196,6 @@ final class RepositoryEntities {
             return unwrap(signature.arguments().get(0));
         }
         return signature;
-    }
-
-    private TypeKind kindOf(TypeSignature signature) {
-        if (signature.primitive() || signature.isArray()) {
-            return TypeKind.OTHER;
-        }
-        return signature.type().isResolved() ? kindOfName(signature.type().name()) : TypeKind.UNKNOWN;
-    }
-
-    private TypeKind kindOfName(String name) {
-        Map<String, List<AnnotationDeclaration>> annotations = repository.typeAnnotations();
-        if (!annotations.containsKey(name)) {
-            return TypeKind.UNKNOWN;
-        }
-        return AnnotationDeclaration.find(annotations.get(name), RepositoryOwnershipResolver.ENTITY).isPresent()
-                ? TypeKind.ENTITY : TypeKind.OTHER;
     }
 
     private static String className(String value) {
