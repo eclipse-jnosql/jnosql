@@ -75,10 +75,8 @@ class DeletionRulesTest {
     void shouldAcceptValidDeletions() {
         var valid = List.of(delete(VOID, PERSON), delete(VOID, list(PERSON)), delete(VOID, PERSON.arrayOf()),
                 delete(VOID, generic("java.lang.Iterable", PERSON)), delete(VOID, generic("java.util.Set", PERSON)),
-                delete(VOID), delete(INT), delete(LONG), delete(VOID, STRING), delete(LONG, STRING),
-                delete(INT, STRING, STRING), delete(VOID, RESTRICTION), delete(LONG, STRING, RESTRICTION),
-                delete(TypeSignature.of(TypeDescriptor.of("java.lang.Long")), STRING),
-                delete(TypeSignature.of(TypeDescriptor.of("java.lang.Integer")), STRING),
+                delete(VOID), delete(VOID, STRING),
+                delete(VOID, STRING, STRING), delete(VOID, RESTRICTION), delete(VOID, STRING, RESTRICTION),
                 delete(VOID, list(STRING)));
 
         valid.forEach(method -> {
@@ -112,10 +110,12 @@ class DeletionRulesTest {
     }
 
     @Test
-    @DisplayName("DEL-003: Should reject a parameter-based deletion that does not return void, int or long")
+    @DisplayName("DEL-003: Should reject a parameter-based deletion that does not return void")
     void shouldRejectParameterDeletionReturns() {
         assertThat(ids(builtIn(delete(STRING, STRING)))).containsExactly("DEL-003");
         assertThat(ids(builtIn(delete(PERSON)))).containsExactly("DEL-003");
+        assertThat(ids(builtIn(delete(LONG, STRING)))).containsExactly("DEL-003");
+        assertThat(ids(builtIn(delete(INT, RESTRICTION)))).containsExactly("DEL-003");
         assertThat(ids(builtIn(delete(TypeSignature.primitive("boolean"))))).containsExactly("DEL-003");
         assertThat(ids(builtIn(delete(list(PERSON), STRING)))).containsExactly("DEL-003");
         assertThat(ids(builtIn(delete(LONG.arrayOf(), STRING)))).containsExactly("DEL-003");
@@ -135,11 +135,11 @@ class DeletionRulesTest {
     @DisplayName("DEL-004: Should reject pagination, ordering and limit parameters and modifiers, but allow a restriction")
     void shouldRejectModifiers() {
         assertThat(ids(builtIn(delete(VOID, STRING, LIMIT)))).containsExactly("DEL-004");
-        assertThat(ids(builtIn(delete(LONG, STRING, ORDER_BY_NAME)))).containsExactly("DEL-004");
-        assertThat(ids(builtIn(delete(LONG, STRING, SORT)))).containsExactly("DEL-004");
-        assertThat(ids(builtIn(delete(LONG, STRING, PAGE_REQUEST)))).containsExactly("DEL-004");
-        assertThat(ids(builtIn(delete(LONG, LIMIT)))).containsExactly("DEL-004");
-        assertThat(ids(builtIn(delete(LONG, STRING, RESTRICTION, LIMIT)))).containsExactly("DEL-004");
+        assertThat(ids(builtIn(delete(VOID, STRING, ORDER_BY_NAME)))).containsExactly("DEL-004");
+        assertThat(ids(builtIn(delete(VOID, STRING, SORT)))).containsExactly("DEL-004");
+        assertThat(ids(builtIn(delete(VOID, STRING, PAGE_REQUEST)))).containsExactly("DEL-004");
+        assertThat(ids(builtIn(delete(VOID, LIMIT)))).containsExactly("DEL-004");
+        assertThat(ids(builtIn(delete(VOID, STRING, RESTRICTION, LIMIT)))).containsExactly("DEL-004");
         assertThat(ids(builtIn(delete(VOID, PERSON, LIMIT)))).containsExactly("DEL-004");
         assertThat(ids(builtIn(delete(VOID, PERSON, RESTRICTION)))).containsExactly("DEL-004");
         assertThat(ids(builtIn(operation("remove", VOID, List.of(STRING), DELETE, AnnotationDeclaration.of("jakarta.data.repository.OrderBy")))))
@@ -151,7 +151,7 @@ class DeletionRulesTest {
     @Test
     @DisplayName("DEL-004: Should describe the problem and the corrective action")
     void shouldDescribeModifiers() {
-        var violations = RepositoryEngines.of(ValidationMode.ERROR).repository().validate(builtIn(delete(LONG, STRING, LIMIT))).violations();
+        var violations = RepositoryEngines.of(ValidationMode.ERROR).repository().validate(builtIn(delete(VOID, STRING, LIMIT))).violations();
 
         assertThat(violations).hasSize(1);
         assertThat(violations.get(0).message()).isEqualTo("[JNoSQL DEL-004] Method remove(String, Limit) annotated with @Delete declares the"
@@ -166,7 +166,7 @@ class DeletionRulesTest {
         var insertOrder = operation("add", VOID, List.of(ORDER), annotation(OperationAnnotation.INSERT));
 
         assertThat(ids(custom(clear))).containsExactly("CUR-001");
-        assertThat(ids(custom(delete(LONG, STRING)))).containsExactly("CUR-001");
+        assertThat(ids(custom(delete(VOID, STRING)))).containsExactly("CUR-001");
         assertThat(ids(custom(clear, insertPerson))).isEmpty();
         assertThat(ids(custom(clear, insertPerson, insertOrder))).containsExactly("CUR-001");
         assertThat(ids(custom(delete(VOID, ORDER), insertPerson))).isEmpty();
