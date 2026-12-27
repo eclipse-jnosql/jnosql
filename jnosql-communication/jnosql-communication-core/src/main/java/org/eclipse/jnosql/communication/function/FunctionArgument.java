@@ -67,6 +67,8 @@ public sealed interface FunctionArgument {
      */
     record NamedParameter(String name) implements FunctionArgument {
         /**
+         * Validates the name.
+         *
          * @throws NullPointerException     when the name is null
          * @throws IllegalArgumentException when the name is blank
          */
@@ -90,6 +92,8 @@ public sealed interface FunctionArgument {
      */
     record PositionalParameter(int position) implements FunctionArgument {
         /**
+         * Validates the position.
+         *
          * @throws IllegalArgumentException when the position is lower than one
          */
         public PositionalParameter {
@@ -112,6 +116,8 @@ public sealed interface FunctionArgument {
      */
     record AttributePath(String path) implements FunctionArgument {
         /**
+         * Validates the path.
+         *
          * @throws NullPointerException     when the path is null
          * @throws IllegalArgumentException when the path is blank
          */
@@ -135,6 +141,8 @@ public sealed interface FunctionArgument {
      */
     record EvaluableArgument(EvaluableFunction function) implements FunctionArgument {
         /**
+         * Validates the function.
+         *
          * @throws NullPointerException when the function is null
          */
         public EvaluableArgument {
@@ -154,6 +162,8 @@ public sealed interface FunctionArgument {
      */
     record NativeArgument(NativeFunction function) implements FunctionArgument {
         /**
+         * Validates the function.
+         *
          * @throws NullPointerException when the function is null
          */
         public NativeArgument {
@@ -174,6 +184,8 @@ public sealed interface FunctionArgument {
      */
     record ValueArgument(Value value) implements FunctionArgument {
         /**
+         * Validates the value.
+         *
          * @throws NullPointerException when the value is null
          */
         public ValueArgument {
