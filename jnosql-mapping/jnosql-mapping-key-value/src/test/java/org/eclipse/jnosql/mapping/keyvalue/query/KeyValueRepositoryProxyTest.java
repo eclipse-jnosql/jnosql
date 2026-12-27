@@ -98,7 +98,7 @@ class KeyValueRepositoryProxyTest {
 
     public interface BaseQuery<T> {
 
-        @Query("get @key")
+        @Query("WHERE nickname = :key")
         List<T> key(@Param("key") String name);
 
         default List<T> poliana() {
