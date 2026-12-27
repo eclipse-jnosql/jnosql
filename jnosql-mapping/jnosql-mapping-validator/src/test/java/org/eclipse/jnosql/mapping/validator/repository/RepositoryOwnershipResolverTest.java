@@ -61,7 +61,7 @@ class RepositoryOwnershipResolverTest {
     @Test
     @DisplayName("Should ignore interfaces that are not annotated as repositories")
     void shouldIgnoreNonRepository() {
-        var declaration = new RepositoryDeclaration(REPOSITORY_NAME, "", List.of(crud(PERSON)), List.of(), List.of(), true, JNOSQL_PERSON);
+        var declaration = new RepositoryDeclaration(REPOSITORY_NAME, "", List.of(crud(PERSON)), List.of(), List.of(), true, JNOSQL_PERSON, List.of(), Map.of());
 
         assertThat(RepositoryOwnershipResolver.resolve(declaration)).isEqualTo(RepositoryOwnership.FOREIGN);
     }
