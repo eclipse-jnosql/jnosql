@@ -20,7 +20,6 @@ import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * Classifies a repository method by the contract that executes it, following the precedence of the reflection mapping:
@@ -29,11 +28,6 @@ import java.util.Set;
  */
 final class RepositoryMethodClassifier {
 
-    private static final Set<String> BUILT_IN_INTERFACES = Set.of(
-            "jakarta.data.repository.CrudRepository",
-            "jakarta.data.repository.BasicRepository",
-            "jakarta.data.repository.DataRepository",
-            "org.eclipse.jnosql.mapping.NoSQLRepository");
     private static final List<String> NAME_PREFIXES = List.of("find", "delete", "count", "exists");
     private static final String CURSORED_PAGE = "jakarta.data.page.CursoredPage";
     private static final String OBJECT = "java.lang.Object";
@@ -48,7 +42,7 @@ final class RepositoryMethodClassifier {
         if (OBJECT.equals(method.declaringType())) {
             return RepositoryMethodKind.OBJECT_METHOD;
         }
-        if (BUILT_IN_INTERFACES.contains(method.declaringType())) {
+        if (GenericHierarchy.BUILT_IN_INTERFACES.contains(method.declaringType())) {
             return RepositoryMethodKind.BUILT_IN;
         }
         if (method.annotations().stream().anyMatch(AnnotationDeclaration::providerQuery)) {
