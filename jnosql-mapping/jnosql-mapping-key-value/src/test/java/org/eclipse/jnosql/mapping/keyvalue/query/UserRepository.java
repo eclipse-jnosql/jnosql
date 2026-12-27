@@ -14,8 +14,10 @@
  */
 package org.eclipse.jnosql.mapping.keyvalue.query;
 
+import jakarta.data.repository.By;
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Delete;
+import jakarta.data.repository.Find;
 import jakarta.data.repository.Insert;
 import jakarta.data.repository.Param;
 import jakarta.data.repository.Query;
@@ -57,11 +59,12 @@ public interface UserRepository extends NoSQLRepository<User, String>, CrudRepos
     @Delete
     void deleteUser(User user);
 
-    void existsByName(String name);
+    boolean existsByName(String name);
 
     User findByAge(Integer age);
 
-    User find(String name);
+    @Find
+    User find(@By("name") String name);
 
     void deleteByAge(Integer age);
 
