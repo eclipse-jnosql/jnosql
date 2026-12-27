@@ -25,7 +25,7 @@ import java.util.List;
  */
 final class UnknownQueryAttributeRule implements ValidationRule<QueryTarget> {
 
-    static final String ID = "QRY-001";
+    static final String ID = "QRY-003";
 
     @Override
     public List<ValidationViolation> validate(QueryTarget target) {
