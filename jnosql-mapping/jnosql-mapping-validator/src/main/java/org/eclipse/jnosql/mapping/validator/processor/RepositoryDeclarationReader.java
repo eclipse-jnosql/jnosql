@@ -97,6 +97,7 @@ final class RepositoryDeclarationReader {
             located.putIfAbsent(read.signature(), method);
             referenced.add(method.getReturnType());
             method.getParameters().forEach(parameter -> referenced.add(parameter.asType()));
+            findTarget(method).ifPresent(referenced::add);
         }
         Map<String, List<AnnotationDeclaration>> types = new TreeMap<>();
         Map<String, EntityDeclaration> declarations = new TreeMap<>();
@@ -109,6 +110,17 @@ final class RepositoryDeclarationReader {
                 repository.getInterfaces().stream().map(this::signature).toList(), declared, methods,
                 repository.getKind() == ElementKind.INTERFACE, types, hierarchy(repository), declarations);
         return new Read(declaration, located, unresolved.get());
+    }
+
+    private static java.util.Optional<TypeMirror> findTarget(ExecutableElement method) {
+        return method.getAnnotationMirrors().stream()
+                .filter(mirror -> "jakarta.data.repository.Find".equals(mirror.getAnnotationType().toString()))
+                .flatMap(mirror -> mirror.getElementValues().entrySet().stream())
+                .filter(entry -> "value".equals(entry.getKey().getSimpleName().toString()))
+                .map(entry -> entry.getValue().getValue())
+                .filter(TypeMirror.class::isInstance)
+                .map(TypeMirror.class::cast)
+                .findFirst();
     }
 
     private static String provider(List<AnnotationDeclaration> declared) {
