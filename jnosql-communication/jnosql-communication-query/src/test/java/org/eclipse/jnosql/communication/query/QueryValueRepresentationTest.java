@@ -52,7 +52,7 @@ class QueryValueRepresentationTest {
     @EnumSource(TemporalQueryValue.class)
     @DisplayName("should show a temporal expression as its keywords without resolving the clock")
     void shouldShowTemporal(TemporalQueryValue value) {
-        assertThat(value.toString()).isEqualTo(value.name().replace('_', ' '));
+        assertThat(value).hasToString(value.name().replace('_', ' '));
     }
 
     @Test
