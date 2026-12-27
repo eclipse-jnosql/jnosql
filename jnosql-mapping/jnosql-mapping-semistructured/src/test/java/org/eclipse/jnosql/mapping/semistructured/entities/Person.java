@@ -14,108 +14,18 @@
  */
 package org.eclipse.jnosql.mapping.semistructured.entities;
 
-
-import jakarta.nosql.Column;
 import jakarta.nosql.Entity;
-import jakarta.nosql.Id;
-import jakarta.nosql.MappedSuperclass;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 
 @Entity
-@MappedSuperclass
-public class Person {
-
-    @Id
-    private long id;
-
-    @Column
-    private String name;
-
-    @Column
-    private int age;
-
-    @Column
-    private List<String> phones;
-
-    @Column
-    private String[] mobiles;
-
-    private String ignore;
-
-
-    public long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public int getAge() {
-        return age;
-    }
-
-    public List<String> getPhones() {
-        return phones;
-    }
-
-    public String[] getMobiles() {
-        return mobiles;
-    }
-
-    public String getIgnore() {
-        return ignore;
-    }
-
-    public boolean isAdult() {
-        return age > 21;
-    }
+public class Person extends BasePerson {
 
     Person() {
     }
 
     Person(long id, String name, int age, List<String> phones, String ignore, String[] mobiles) {
-        this.id = id;
-        this.name = name;
-        this.age = age;
-        this.phones = phones;
-        this.ignore = ignore;
-        this.mobiles = mobiles;
-    }
-
-    @Override
-    public String toString() {
-        return "Person{" +
-                "id=" + id +
-                ", name='" + name + '\'' +
-                ", age=" + age +
-                ", phones=" + phones +
-                ", mobiles=" + Arrays.toString(mobiles) +
-                ", ignore='" + ignore + '\'' +
-                '}';
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        Person person = (Person) o;
-        return id == person.id &&
-                age == person.age &&
-                Objects.equals(name, person.name) &&
-                Objects.equals(phones, person.phones);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(id, name, age, phones, ignore);
+        super(id, name, age, phones, ignore, mobiles);
     }
 
     public static PersonBuilder builder() {
