@@ -39,7 +39,6 @@ final class LifecycleSignature {
             "jakarta.data.page.CursoredPage", "java.util.concurrent.CompletionStage", "java.util.concurrent.CompletableFuture",
             "java.util.Map");
     private static final String VOID = "java.lang.Void";
-    private static final Set<String> COUNTS = Set.of("java.lang.Integer", "java.lang.Long");
 
     private final EntityTypes types;
     private final TypeSignature returnType;
@@ -103,7 +102,7 @@ final class LifecycleSignature {
     }
 
     /**
-     * Checks that the return type of a lifecycle deletion is {@code void}.
+     * Checks that the return type of a deletion is {@code void}.
      *
      * @return the compatibility
      */
@@ -112,21 +111,6 @@ final class LifecycleSignature {
             return Compatibility.COMPATIBLE;
         }
         return returnType.type().isResolved() ? Compatibility.INCOMPATIBLE : Compatibility.UNDETERMINED;
-    }
-
-    /**
-     * Checks the return type of a parameter-based deletion, which is {@code void}, {@code int} or {@code long}.
-     *
-     * @return the compatibility
-     */
-    Compatibility isDeletionResult() {
-        if (returnsVoid()) {
-            return Compatibility.COMPATIBLE;
-        }
-        if (!returnType.type().isResolved()) {
-            return Compatibility.UNDETERMINED;
-        }
-        return !returnType.isArray() && COUNTS.contains(returnType.type().name()) ? Compatibility.COMPATIBLE : Compatibility.INCOMPATIBLE;
     }
 
     static boolean isSpecial(TypeSignature type) {
