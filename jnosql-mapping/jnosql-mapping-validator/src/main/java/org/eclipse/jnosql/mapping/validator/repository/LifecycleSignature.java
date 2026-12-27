@@ -114,7 +114,8 @@ final class LifecycleSignature {
     }
 
     static boolean isSpecial(TypeSignature type) {
-        return !type.isArray() && SPECIAL_PARAMETERS.contains(type.type().name());
+        boolean sorts = type.arrayDimensions() == 1 && SORT.equals(type.type().name());
+        return sorts || !type.isArray() && SPECIAL_PARAMETERS.contains(type.type().name());
     }
 
     private Operand operandOf(TypeSignature type) {
