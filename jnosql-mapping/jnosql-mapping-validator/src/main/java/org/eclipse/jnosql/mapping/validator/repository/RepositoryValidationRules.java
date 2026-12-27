@@ -65,6 +65,15 @@ public final class RepositoryValidationRules {
                 new DerivedUnknownOrderRule(),
                 new DerivedParameterCountRule(),
                 new DerivedOperandTypeRule(),
-                new DerivedOperationRule())));
+                new DerivedOperationRule(),
+                new QuerySyntaxRule(),
+                new QueryEntityRule(),
+                new QueryUnknownAttributeRule(),
+                new QueryBindingStyleRule(),
+                new QueryBindingRule(),
+                new QueryTypeRule(),
+                new QueryMutationReturnRule(),
+                new QuerySelectionRule(),
+                new QueryParamRule())));
     }
 }
