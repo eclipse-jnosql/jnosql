@@ -94,6 +94,18 @@ class RepositoryProcessorTest {
     }
 
     @Test
+    @DisplayName("Should validate attributes of an entity named by a class-valued @Find")
+    void shouldValidateClassValuedFind() throws Exception {
+        Outcome outcome = ProcessorCompilation.compile(null, PERSON + """
+                @Repository interface Custom {
+                    @Find(Person.class) @OrderBy("unknown") List<Person> ordered();
+                }
+                """);
+
+        assertThat(outcome.errorsOf("MOD-001")).hasSize(1);
+    }
+
+    @Test
     @DisplayName("Should report repository-level violations at the repository")
     void shouldReportRepositoryLevelViolations() throws Exception {
         Outcome outcome = ProcessorCompilation.compile(null, PERSON + """
