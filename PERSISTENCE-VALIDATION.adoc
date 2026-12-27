@@ -379,7 +379,7 @@ correction, for example:
 |MTH-001..006
 |Query by method name: grammar, attributes, operators, parameter counts and return types.
 |QRY-001..009
-|Annotated queries: syntax, entity, attributes, parameters, type compatibility and result contract.
+|Annotated queries: syntax, entity, attributes, parameters, type compatibility and result contract. Key-value commands (`get`, `put`, `remove`) are executed by the driver and are not checked against the Jakarta Query grammar.
 |MOD-001
 |Invalid static ordering attribute.
 |MOD-002
