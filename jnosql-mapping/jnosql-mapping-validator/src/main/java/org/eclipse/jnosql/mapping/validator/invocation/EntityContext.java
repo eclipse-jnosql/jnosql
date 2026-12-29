@@ -15,9 +15,12 @@
 package org.eclipse.jnosql.mapping.validator.invocation;
 
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
+import org.eclipse.jnosql.mapping.validator.query.AttributeResolution;
 import org.eclipse.jnosql.mapping.validator.query.AttributeResolution.Status;
 import org.eclipse.jnosql.mapping.validator.query.PersistentAttributes;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -28,6 +31,8 @@ import java.util.Objects;
  * @param attributes its persistent attributes, including the inherited and embedded ones
  */
 public record EntityContext(EntityDeclaration entity, PersistentAttributes attributes) {
+
+    private static final List<String> SCALAR_PACKAGES = List.of("java.lang.", "java.time.", "java.math.");
 
     /**
      * Creates the context.
@@ -40,8 +45,8 @@ public record EntityContext(EntityDeclaration entity, PersistentAttributes attri
     }
 
     /**
-     * Indicates whether the name is demonstrably not a persistent attribute. A path below a known attribute, such as one
-     * of a mapped entity type, is not refuted because its target type is not modeled.
+     * Indicates whether the name is demonstrably not a persistent attribute. A path below an attribute whose type is not
+     * modeled, such as a mapped entity type, is not refuted. A path below a scalar attribute or a modeled embeddable is.
      *
      * @param name the attribute name or path
      * @return {@code true} when the name is unknown
@@ -50,7 +55,24 @@ public record EntityContext(EntityDeclaration entity, PersistentAttributes attri
         if (attributes.resolve(name).status() != Status.UNKNOWN) {
             return false;
         }
-        int dot = name.indexOf('.');
-        return dot < 0 || attributes.resolve(name.substring(0, dot)).status() == Status.UNKNOWN;
+        int dot = name.lastIndexOf('.');
+        if (dot < 0) {
+            return true;
+        }
+        AttributeResolution parent = attributes.resolve(name.substring(0, dot));
+        return switch (parent.status()) {
+            case UNKNOWN -> true;
+            case PROPERTY, STORAGE_NAME -> attributes.hasMembers(parent.property()) || isScalar(parent);
+            case UNRESOLVED -> false;
+        };
+    }
+
+    private static boolean isScalar(AttributeResolution attribute) {
+        TypeDescriptor type = attribute.type();
+        if (attribute.converted() || !type.isResolved() || type.isCollectionOrMap()) {
+            return false;
+        }
+        String name = type.name();
+        return !name.contains(".") || SCALAR_PACKAGES.stream().anyMatch(name::startsWith) || "java.util.UUID".equals(name);
     }
 }
