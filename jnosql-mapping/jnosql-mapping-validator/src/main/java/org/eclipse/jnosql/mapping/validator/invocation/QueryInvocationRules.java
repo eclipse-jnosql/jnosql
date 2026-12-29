@@ -24,8 +24,10 @@ import java.util.List;
  */
 public final class QueryInvocationRules {
 
-    private static final List<ValidationRule<QueryInvocation>> RULES = List.of(new TemplateQuerySyntaxRule(),
-            new TemplateQueryAttributeRule(), new TemplateQueryOperandRule(), new FluentAttributeRule());
+    private static final List<ValidationRule<QueryInvocation>> RULES = List.of(
+            new TemplateQueryRule(List.of(new TemplateQuerySyntaxRule(), new TemplateQueryAttributeRule(),
+                    new TemplateQueryOperandRule())),
+            new FluentAttributeRule());
 
     private QueryInvocationRules() {
     }
