@@ -481,6 +481,26 @@ does not register by name. The entities considered are those the calling class i
 those of the current compilation. When several entities match at the same step the name is left unresolved. The
 classpath is never scanned. Fluent chains use the entity class literal and are not affected.
 
+Repository `@Query` methods follow the same naming rules, through the same matching, over the entities known to the
+repository. A name written in the query wins over the entity the method infers; a query without `FROM` uses the inferred
+entity:
+
+[source,java]
+----
+@Entity(value = "inventory", name = "CatalogItem")
+public class Product { /* @Id String id; @Column BigDecimal price; */ }
+
+@Repository
+public interface ProductRepository extends CrudRepository<Product, String> {
+
+    @Query("FROM CatalogItem WHERE price > :minimum")   // valid
+    List<Product> findExpensive(BigDecimal minimum);
+
+    @Query("FROM CatalogItem WHERE missing > :minimum") // QRY-003
+    List<Product> findInvalid(BigDecimal minimum);
+}
+----
+
 === Limitations
 
 * *Dynamic values.* A query or attribute that is not a compile-time constant is skipped, with no diagnostic.
