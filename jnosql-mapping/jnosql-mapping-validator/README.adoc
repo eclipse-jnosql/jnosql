@@ -14,6 +14,8 @@ processor.
   the application build (`<proc>full</proc>` in `maven-compiler-plugin`), or declare the artifact on the processor path
   (`annotationProcessorPaths` in Maven).
 * Select the mode with `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` (`ERROR` by default).
+* It also validates the Jakarta Query strings passed to templates and the attribute names of the standard, vector and
+  time-series fluent queries, from compiler-resolved method contracts (`invocation` package).
 
 The configuration, the rule reference, examples, limitations and migration advice are in the
 link:../../PERSISTENCE-VALIDATION.adoc[persistence validation guide].
