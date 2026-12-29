@@ -472,8 +472,14 @@ is not reported, because that type is not modeled.
 
 The validation uses what the compiler can establish without running the application: string literals, text blocks,
 compile-time constants (`static final String` fields, constant references and concatenations) and entity class literals.
-A queried entity is resolved like a simple Java name from the calling class: through its single-type imports, its
-package, then the only entity of that name in the current compilation. The classpath is never scanned.
+A queried entity is named by its logical name, which is `@Entity(name)` and defaults to the Java simple class name; the
+physical database name `@Entity(value)` does not define it. For `@Entity(value = "inventory", name = "CatalogItem")` on
+`Product`, `FROM CatalogItem` resolves to `Product`, and `FROM Product` does not, unless another entity is named so. The
+runtime also finds an entity by its physical name, ignoring case, so that name is accepted when no logical name
+matches, except for a subclass of an `@Inheritance` root that does not declare `@Inheritance` itself, which the runtime
+does not register by name. The entities considered are those the calling class imports or declares in its package, then
+those of the current compilation. When several entities match at the same step the name is left unresolved. The
+classpath is never scanned. Fluent chains use the entity class literal and are not affected.
 
 === Limitations
 
