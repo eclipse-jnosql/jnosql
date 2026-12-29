@@ -20,18 +20,18 @@ import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.Trees;
+import org.eclipse.jnosql.mapping.validator.invocation.EntityContext;
+import org.eclipse.jnosql.mapping.validator.invocation.EntityLookup;
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContract;
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContract.Role;
 import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocation;
 import org.eclipse.jnosql.mapping.validator.invocation.StaticValue;
-import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * Walks the method invocations of one analyzed class once and reports the ones that match a method contract, with
@@ -45,7 +45,8 @@ final class InvocationScanner extends TreePathScanner<Void, Void> {
     private final Trees trees;
     private final ContractResolver contracts;
     private final StaticValues values;
-    private final Function<TypeElement, EntityDeclaration> declarations;
+    private final EntityContexts contexts;
+    private final EntityLookup lookup;
     private final String subject;
     private final Visitor visitor;
     private final Map<Tree, Chain> chains = new IdentityHashMap<>();
@@ -61,12 +62,13 @@ final class InvocationScanner extends TreePathScanner<Void, Void> {
     private record Chain(Optional<MethodContract> contract, StaticValue<TypeElement> entity) {
     }
 
-    InvocationScanner(Trees trees, ContractResolver contracts, Function<TypeElement, EntityDeclaration> declarations,
-                      String subject, Visitor visitor) {
+    InvocationScanner(Trees trees, ContractResolver contracts, EntityContexts contexts, EntityLookup lookup, String subject,
+                      Visitor visitor) {
         this.trees = trees;
         this.contracts = contracts;
         this.values = new StaticValues(trees);
-        this.declarations = declarations;
+        this.contexts = contexts;
+        this.lookup = lookup;
         this.subject = subject;
         this.visitor = visitor;
     }
@@ -82,9 +84,9 @@ final class InvocationScanner extends TreePathScanner<Void, Void> {
 
     private QueryInvocation invocation(MethodContract contract, Chain chain, TreePath argument) {
         StaticValue<String> text = contract.role() == Role.ENTITY_ENTRY ? StaticValue.unresolved() : values.text(argument);
-        StaticValue<EntityDeclaration> entity = chain.entity().value().map(declarations)
+        StaticValue<EntityContext> entity = chain.entity().value().map(contexts::of)
                 .map(StaticValue::of).orElseGet(StaticValue::unresolved);
-        return new QueryInvocation(subject, contract.role(), text, entity);
+        return new QueryInvocation(subject, contract.role(), text, entity, lookup);
     }
 
     private Chain chain(TreePath path) {
