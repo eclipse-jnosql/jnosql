@@ -64,7 +64,7 @@ class VectorEntityConverterTest {
 
             assertSoftly(softly -> {
                 softly.assertThat(communication.name()).as("entity name").isEqualTo("Article");
-                softly.assertThat(communication.size()).as("persisted column count").isEqualTo(4);
+                softly.assertThat(communication.size()).as("persisted column count").isEqualTo(5);
                 softly.assertThat(communication.find("_id", String.class)).as("identifier").contains("article-123");
                 softly.assertThat(communication.find("content", String.class)).as("payload content").contains("Jakarta NoSQL");
                 softly.assertThat(communication.find("representation", DenseVector.class))
