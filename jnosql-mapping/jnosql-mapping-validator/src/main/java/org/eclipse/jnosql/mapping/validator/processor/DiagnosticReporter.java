@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * Reports violations to the compiler. Whether they are errors or warnings is the reporting policy of the
@@ -60,6 +61,15 @@ final class DiagnosticReporter {
         violations.stream().filter(violation -> reported.add(violation.subject() + "|" + violation.member()
                 + "|" + violation.message()))
                 .forEach(violation -> messager.printMessage(kind, violation.message(), declaring(type, violation.member(), members)));
+    }
+
+    /**
+     * Reports the violations of something that is not a declared element, such as an expression. The location
+     * identifies the expression, so the same violation at two places is reported twice and at one place only once.
+     */
+    void report(Collection<ValidationViolation> violations, String location, BiConsumer<Diagnostic.Kind, String> printer) {
+        violations.stream().filter(violation -> reported.add(location + "|" + violation.ruleId() + "|" + violation.message()))
+                .forEach(violation -> printer.accept(kind, violation.message()));
     }
 
     private static Element declaring(TypeElement type, String member, Map<String, ExecutableElement> members) {

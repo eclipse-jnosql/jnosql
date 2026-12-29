@@ -131,6 +131,103 @@ class RepositoryProcessorTest {
         assertThat(outcome.jnosqlErrors()).isEmpty();
     }
 
+    private static String named(String annotation, String from, String attribute) {
+        return "@Entity" + annotation + " class Product { @Id String id; @Column java.math.BigDecimal price; }"
+                + "@Repository interface Products extends CrudRepository<Product, String> {"
+                + " @jakarta.data.repository.Query(\"" + from + " WHERE " + attribute + " > :minimum\")"
+                + " List<Product> find(java.math.BigDecimal minimum); }";
+    }
+
+    @Test
+    @DisplayName("Should resolve a query entity by its logical name for every @Entity configuration")
+    void shouldResolveLogicalNames() throws Exception {
+        for (String[] declaration : new String[][]{{"", "Product"}, {"(\"inventory\")", "Product"},
+                {"(name = \"CatalogItem\")", "CatalogItem"}, {"(value = \"inventory\", name = \"CatalogItem\")", "CatalogItem"}}) {
+            Outcome valid = ProcessorCompilation.compile(null, named(declaration[0], "FROM " + declaration[1], "price"));
+            Outcome invalid = ProcessorCompilation.compile(null, named(declaration[0], "FROM " + declaration[1], "missing"));
+
+            assertThat(valid.jnosqlErrors()).as(declaration[0]).isEmpty();
+            assertThat(invalid.errorsOf("QRY-003")).as(declaration[0]).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("Should keep inferring the entity and accept the physical name as a runtime alias")
+    void shouldInferAndAcceptPhysicalNames() throws Exception {
+        String declaration = "(value = \"inventory\", name = \"CatalogItem\")";
+
+        assertThat(ProcessorCompilation.compile(null, named(declaration, "", "price")).jnosqlErrors()).isEmpty();
+        assertThat(ProcessorCompilation.compile(null, named(declaration, "", "missing")).errorsOf("QRY-003")).hasSize(1);
+        assertThat(ProcessorCompilation.compile(null, named(declaration, "FROM inventory", "price")).jnosqlErrors()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should prefer a logical name over an unrelated class and skip ambiguous names")
+    void shouldPreferLogicalAndSkipAmbiguous() throws Exception {
+        String code = "@Entity(name = \"Other\") class Product { @Id String id; @Column int price; }"
+                + "@Entity(\"others\") class Other { @Id String id; @Column int stock; }"
+                + "@Entity(name = \"Twin\") class A { @Id String id; @Column int a; }"
+                + "@Entity(name = \"Twin\") class B { @Id String id; @Column int b; }"
+                + "@Repository interface Products extends CrudRepository<Product, String> {"
+                + " @jakarta.data.repository.Query(\"FROM Other WHERE price > 1\") List<Product> logical();"
+                + " @jakarta.data.repository.Query(\"FROM Other WHERE stock > 1\") List<Product> collides();"
+                + " @jakarta.data.repository.Query(\"FROM Twin WHERE nothing > 1\") List<Product> ambiguous();"
+                + " @jakarta.data.repository.Find List<A> firstTwin(); @jakarta.data.repository.Find List<B> secondTwin(); }";
+
+        Outcome outcome = ProcessorCompilation.compile(null, code);
+
+        assertThat(outcome.errorsOf("QRY-003")).hasSize(1).allMatch(message -> message.contains("stock"));
+        assertThat(outcome.errorsOf("QRY-002")).hasSize(1).allMatch(message -> message.contains("Twin"));
+        assertThat(outcome.jnosqlErrors()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Should skip attributes when logical and physical names disagree, and still report syntax")
+    void shouldSkipConflictingNames() throws Exception {
+        String code = "@Entity(value = \"inventory\", name = \"CatalogItem\") class Stock { @Id String id; @Column int price; }"
+                + "@Entity(value = \"CatalogItem\", name = \"WarehouseItem\") class Depot { @Id String id; @Column int capacity; }"
+                + "@Repository interface Stocks extends CrudRepository<Stock, String> {"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE capacity > 1\") List<Depot> known();"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE missing > 1\") List<Stock> conflict();"
+                + " @jakarta.data.repository.Query(\"FROM catalogitem WHERE missing > 1\") List<Stock> insensitive();"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE missing > 1\") List<Stock> logical();"
+                + " @jakarta.data.repository.Query(\"FROM inventory WHERE missing > 1\") List<Stock> physical();"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE\") List<Stock> broken(); }";
+
+        Outcome outcome = ProcessorCompilation.compile(null, code);
+
+        assertThat(outcome.errorsOf("QRY-003")).hasSize(3);
+        assertThat(outcome.errorsOf("QRY-001")).hasSize(1);
+        assertThat(outcome.jnosqlErrors()).hasSize(4).noneMatch(message -> message.contains("QRY-002") || message.contains("QRY-006"));
+    }
+
+    @Test
+    @DisplayName("Should report nothing for a conflicting name, in every mode")
+    void shouldNotReportConflictingNames() throws Exception {
+        String code = "@Entity(value = \"inventory\", name = \"CatalogItem\") class Stock { @Id String id; @Column int price; }"
+                + "@Entity(value = \"CatalogItem\", name = \"WarehouseItem\") class Depot { @Id String id; @Column int capacity; }"
+                + "@Repository interface Stocks extends CrudRepository<Stock, String> {"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE missing > 'text'\") List<Stock> conflict();"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE capacity > 1\") List<Depot> known(); }";
+
+        for (String mode : new String[]{null, "WARN", "OFF"}) {
+            Outcome outcome = ProcessorCompilation.compile(mode, code);
+
+            assertThat(outcome.success()).as(String.valueOf(mode)).isTrue();
+            assertThat(outcome.jnosqlErrors()).as(String.valueOf(mode)).isEmpty();
+            assertThat(outcome.warnings()).as(String.valueOf(mode)).noneMatch(message -> message.contains("[JNoSQL"));
+        }
+    }
+
+    @Test
+    @DisplayName("Should honor modes for a logical entity name")
+    void shouldHonorModesForLogicalNames() throws Exception {
+        String code = named("(name = \"CatalogItem\")", "FROM CatalogItem", "missing");
+
+        assertThat(ProcessorCompilation.compile("WARN", code).warnings()).anyMatch(message -> message.contains("[JNoSQL QRY-003]"));
+        assertThat(ProcessorCompilation.compile("OFF", code).warnings()).noneMatch(message -> message.contains("[JNoSQL"));
+    }
+
     @Test
     @DisplayName("Should validate repositories against entities compiled in another module")
     void shouldReadEntitiesFromAnotherModule() throws Exception {

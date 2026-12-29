@@ -17,7 +17,12 @@ package org.eclipse.jnosql.mapping.validator.processor;
 import org.eclipse.jnosql.mapping.validator.config.ValidationConfigurationException;
 import org.eclipse.jnosql.mapping.validator.config.ValidationMode;
 import org.eclipse.jnosql.mapping.validator.engine.MappingEngines;
+import org.eclipse.jnosql.mapping.validator.engine.QueryEngines;
 import org.eclipse.jnosql.mapping.validator.engine.RepositoryEngines;
+import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
+import org.eclipse.jnosql.mapping.validator.invocation.MethodContracts;
+import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocation;
+import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocationRules;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
@@ -60,6 +65,7 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
 
     private static final String REPOSITORY = "jakarta.data.repository.Repository";
 
+    private final List<ValidationRule<QueryInvocation>> invocationRules;
     private MappingEngines engines;
     private InheritanceNodeReader nodeReader;
     private DiagnosticReporter reporter;
@@ -74,6 +80,16 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private final Map<String, TypeElement> typeElements = new TreeMap<>();
     private final Set<String> deferred = new TreeSet<>();
 
+    /**
+     * Creates the processor the compiler discovers, with the standard query invocation rules.
+     */
+    public PersistenceValidationProcessor() {
+        this(QueryInvocationRules.rules());
+    }
+
+    PersistenceValidationProcessor(List<ValidationRule<QueryInvocation>> invocationRules) {
+        this.invocationRules = List.copyOf(invocationRules);
+    }
     @Override
     public synchronized void init(ProcessingEnvironment environment) {
         super.init(environment);
@@ -91,6 +107,11 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                 this.repositoryValidation = new RepositoryValidation(environment.getElementUtils(), RepositoryEngines.of(mode),
                         new RepositoryDeclarationReader(environment.getElementUtils(), descriptors,
                                 new DeclaredAnnotations(environment.getTypeUtils()), entityReader), reporter);
+                if (!invocationRules.isEmpty()) {
+                    QueryInspection.register(environment, MethodContracts.standard(),
+                            new EntityContexts(environment.getElementUtils(), entityReader, declarations::values),
+                            QueryEngines.of(mode, invocationRules), reporter);
+                }
             }
         } catch (ValidationConfigurationException exception) {
             environment.getMessager().printMessage(Diagnostic.Kind.ERROR,

@@ -418,6 +418,122 @@ fix the reported methods, then return to `ERROR`.
 * *`@Query` modifiers.* `@OrderBy` and `@First` on `@Query` methods are not validated.
 * *Dynamic values.* Restriction values and query parameters are never evaluated.
 
+== Template and fluent query validation
+
+The processor also validates the queries an application writes against a JNoSQL template, with the same compiler option
+and the same activation as the entity and repository validation. It inspects the method invocations of every
+class of the compilation, so the calling class needs no persistence annotation and no JNoSQL-specific annotation is
+required. Nothing is added to application startup, entity mapping, repository invocation, query execution or any
+database driver: the validation is exclusively compile-time.
+
+=== What is validated
+
+[cols="2,3,1"]
+|===
+|Invocation |Validated |Rules
+
+|`Template.query(String)` and `typedQuery(String, Class)`, through every `Template` specialization (key-value,
+document, column, graph, vector and time-series)
+|The Jakarta Query syntax, the attributes the query refers to and the operands of its comparisons, against the entity
+the query names. They are checked with the parser and the semantic rules used by the repository `@Query` validation.
+|QRY-001, QRY-003, QRY-006
+
+|`select(Entity.class)` followed by `where`, `and`, `or` and `orderBy`
+|The attribute names, against the entity of the chain.
+|QRY-003
+
+|`VectorTemplate.search(Entity.class)` followed by `vector`, then `where`, `and` and `or`
+|The attribute names, against the entity of the chain. Vectors, thresholds and limits are not attributes.
+|QRY-003
+
+|Time-series `select(Entity.class)` followed by `where`, `and`, `or`, `orderBy` and the temporal stages
+|The attribute names, against the entity of the chain. Durations, timestamps and counts are not attributes.
+|QRY-003
+|===
+
+A method is recognised by the declaration the compiler binds the call to, or the declaration it overrides, and not by
+its name: an unrelated `query(String)` or `where(String)` method is ignored.
+
+[source,java]
+----
+template.query("FROM Product WHERE price > :minimum");                      // valid
+template.query("FROM Product WHERE nonexistentAttribute = :value");         // QRY-003
+template.select(Product.class).where("price").gt(100).and("stock").gt(0);   // valid, no terminal operation needed
+template.select(Product.class).where("price").gt(100).and("missing").gt(0); // QRY-003
+vectorTemplate.search(Article.class).vector(embedding).where("author").eq("Otavio").and("year").gte(2024);
+timeSeriesTemplate.select(SensorReading.class).where("sensor").eq("sensor-1").last(Duration.ofHours(24)).latest(10);
+----
+
+An attribute is valid when it is a Java property of the entity, an inherited or embedded one (`address.city`) or its
+storage name, which is what the fluent API resolves at runtime. A path below an attribute whose type is a mapped entity
+is not reported, because that type is not modeled.
+
+=== Static values and entities
+
+The validation uses what the compiler can establish without running the application: string literals, text blocks,
+compile-time constants (`static final String` fields, constant references and concatenations) and entity class literals.
+A queried entity is named by its logical name, which is `@Entity(name)` and defaults to the Java simple class name; the
+physical database name `@Entity(value)` does not define it. For `@Entity(value = "inventory", name = "CatalogItem")` on
+`Product`, `FROM CatalogItem` resolves to `Product`, and `FROM Product` does not, unless another entity is named so. The
+runtime also finds an entity by its physical name, ignoring case, so that name is accepted when no logical name
+matches, except for a subclass of an `@Inheritance` root that does not declare `@Inheritance` itself, which the runtime
+does not register by name. When the logical name designates one entity and the physical name another, the semistructured
+runtime and the Jakarta NoSQL specification disagree on which one is meant (the runtime tries the physical name first),
+so the name is left unresolved: the query syntax is still checked, but attributes and operands are not. With
+`@Entity(value = "inventory", name = "CatalogItem")` on `Stock` and `@Entity(value = "CatalogItem", name = "WarehouseItem")`
+on `Depot`, `FROM CatalogItem` is skipped, while `FROM inventory` and `FROM WarehouseItem` are fully validated. The
+entities considered are those the calling class imports or declares in its package, then
+those of the current compilation. When several entities match at the same step the name is left unresolved. A
+repository only knows the entities its method signatures reference, so a colliding entity that no method mentions
+cannot be seen. The
+classpath is never scanned. Fluent chains use the entity class literal and are not affected.
+
+Repository `@Query` methods follow the same naming rules, through the same matching, over the entities known to the
+repository. A name written in the query wins over the entity the method infers; a query without `FROM` uses the inferred
+entity:
+
+[source,java]
+----
+@Entity(value = "inventory", name = "CatalogItem")
+public class Product { /* @Id String id; @Column BigDecimal price; */ }
+
+@Repository
+public interface ProductRepository extends CrudRepository<Product, String> {
+
+    @Query("FROM CatalogItem WHERE price > :minimum")   // valid
+    List<Product> findExpensive(BigDecimal minimum);
+
+    @Query("FROM CatalogItem WHERE missing > :minimum") // QRY-003
+    List<Product> findInvalid(BigDecimal minimum);
+}
+----
+
+=== Limitations
+
+* *Dynamic values.* A query or attribute that is not a compile-time constant is skipped, with no diagnostic.
+* *Unresolved entities.* An entity that cannot be reliably resolved is never reported as unknown; the syntax and the
+  checks that do not need the entity still run.
+* *Direct chains only.* The entity of a fluent chain is known only for a chain written in one expression. A builder kept
+  in a variable, returned by a helper method or passed to another method is not followed, and `bind()` parameters are
+  not analysed.
+* *Operands.* Only literal operands of template queries are type checked; fluent arguments are not.
+* *Compilers.* The inspection uses the public `javac` APIs (`TaskListener`, `Trees`) and runs after the semantic
+  analysis. It was verified with `javac` 21 and 25. It does not run with `-proc:only`, because that mode stops before the
+  analysis, and it is not verified with other compilers or IDE builders.
+* *Other processors.* A processor that claims every annotation (`*`) before this one can prevent it from running.
+* *Cost.* The validation adds compilation time that depends on the number of query calls. A representative benchmark
+  measured about 4% to 6% with few query calls and 10% to 15% with 1000 query and fluent calls in 200 classes.
+
+=== Extending the validation to another fluent API
+
+The compiler scanner does not change. A fluent API is described by `MethodContract` entries in the internal
+`MethodContracts` class: the declaring type, the method name and its erased parameter types, and one role. `ENTITY_ENTRY`
+is the method that receives the entity class literal (`select`, `search`), `ATTRIBUTE_NAME` a method whose argument is a
+persistent attribute name and `QUERY_TEXT` a method whose argument is a Jakarta Query. A specialization that redeclares
+a method is matched through the override relationship and needs no entry; the shared `FluentAttributeRule` depends on
+the role only. Geolocation and aggregation APIs are planned and not yet supported: they will be added by registering
+their contracts, once those APIs exist.
+
 == Verified examples
 
 Compiled with the processor in `ERROR` mode (`Model.java` line numbers omitted):

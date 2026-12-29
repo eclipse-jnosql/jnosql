@@ -34,6 +34,9 @@ public class Article {
     @Column
     private float[] measurements;
 
+    @Column
+    private int year;
+
     public Article() {
     }
 
@@ -58,5 +61,9 @@ public class Article {
 
     public float[] getMeasurements() {
         return measurements;
+    }
+
+    public int getYear() {
+        return year;
     }
 }

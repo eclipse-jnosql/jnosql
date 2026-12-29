@@ -38,12 +38,13 @@ import java.util.Optional;
  * @param attributes        the effective mapped instance fields, including inherited ones
  * @param staticMembers     the static fields that carry persistence annotations
  * @param constructors      the declared constructors, including implicit ones
+ * @param names             the logical and physical entity names
  */
 public record EntityDeclaration(String qualifiedName, String simpleName, String kind, boolean entity,
                                 boolean mappedSuperclass, boolean embeddable, boolean abstractType,
                                 boolean unsupportedKind, boolean innerClass, boolean record,
                                 List<AttributeDeclaration> attributes, List<StaticMember> staticMembers,
-                                List<ConstructorDeclaration> constructors) {
+                                List<ConstructorDeclaration> constructors, EntityNames names) {
 
     /**
      * Creates the declaration.
@@ -57,6 +58,22 @@ public record EntityDeclaration(String qualifiedName, String simpleName, String 
         attributes = List.copyOf(Objects.requireNonNull(attributes, "attributes is required"));
         staticMembers = List.copyOf(Objects.requireNonNull(staticMembers, "staticMembers is required"));
         constructors = List.copyOf(Objects.requireNonNull(constructors, "constructors is required"));
+        Objects.requireNonNull(names, "names is required");
+    }
+
+    /**
+     * Creates the declaration of a type whose entity names are the default ones.
+     *
+     * @throws NullPointerException when a name, the kind or a list is {@code null}
+     */
+    public EntityDeclaration(String qualifiedName, String simpleName, String kind, boolean entity,
+                             boolean mappedSuperclass, boolean embeddable, boolean abstractType,
+                             boolean unsupportedKind, boolean innerClass, boolean record,
+                             List<AttributeDeclaration> attributes, List<StaticMember> staticMembers,
+                             List<ConstructorDeclaration> constructors) {
+        this(qualifiedName, simpleName, kind, entity, mappedSuperclass, embeddable, abstractType, unsupportedKind,
+                innerClass, record, attributes, staticMembers, constructors,
+                EntityNames.byDefault(Objects.requireNonNull(simpleName, "simpleName is required")));
     }
 
     /**
