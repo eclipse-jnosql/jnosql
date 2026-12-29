@@ -18,7 +18,7 @@ import org.eclipse.jnosql.mapping.validator.invocation.EntityContext;
 import org.eclipse.jnosql.mapping.validator.invocation.EntityLookup;
 import org.eclipse.jnosql.mapping.validator.invocation.StaticValue;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
-import org.eclipse.jnosql.mapping.validator.model.EntityNames;
+import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches;
 import org.eclipse.jnosql.mapping.validator.query.PersistentAttributes;
 
 import javax.lang.model.element.TypeElement;
@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 
 import static org.eclipse.jnosql.mapping.validator.processor.Annotations.ENTITY;
@@ -100,26 +99,11 @@ final class EntityContexts {
                 .equals(local.getQualifiedName().toString()))) {
             scoped.add(declaration(local));
         }
-        List<EntityDeclaration> found = matching(scoped, name, EntityNames::isLogical);
-        if (found.isEmpty()) {
-            found = matching(List.copyOf(compiled.get()), name, EntityNames::isLogical);
-        }
-        if (found.isEmpty()) {
-            found = matching(scoped, name, EntityNames::isRegisteredAs);
-        }
-        if (found.isEmpty()) {
-            found = matching(List.copyOf(compiled.get()), name, EntityNames::isRegisteredAs);
-        }
+        List<EntityDeclaration> found = EntityNameMatches.find(name, List.of(scoped, List.copyOf(compiled.get())));
         return found.size() == 1
                 ? Optional.ofNullable(elements.getTypeElement(found.getFirst().qualifiedName())).map(this::of)
                         .map(StaticValue::of).orElseGet(StaticValue::unresolved)
                 : StaticValue.unresolved();
-    }
-
-    private static List<EntityDeclaration> matching(List<EntityDeclaration> pool, String name,
-                                                    BiPredicate<EntityNames, String> match) {
-        return pool.stream().filter(declaration -> declaration.isEntity() && match.test(declaration.names(), name))
-                .toList();
     }
 
     private EntityDeclaration declaration(TypeElement type) {
