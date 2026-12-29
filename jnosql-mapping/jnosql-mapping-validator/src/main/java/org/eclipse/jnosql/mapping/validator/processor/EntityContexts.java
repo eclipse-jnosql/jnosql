@@ -19,6 +19,7 @@ import org.eclipse.jnosql.mapping.validator.invocation.EntityLookup;
 import org.eclipse.jnosql.mapping.validator.invocation.StaticValue;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches;
+import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches.Match;
 import org.eclipse.jnosql.mapping.validator.query.PersistentAttributes;
 
 import javax.lang.model.element.TypeElement;
@@ -29,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
@@ -39,9 +39,10 @@ import static org.eclipse.jnosql.mapping.validator.processor.Annotations.has;
 /**
  * Provides the entity contexts of one compilation, each read once. A queried name is the logical entity name, which is
  * {@code @Entity(name)} or else the Java simple name. It resolves among the entities the calling class imports or
- * declares in its package, then among the entities of the current compilation; at each step the logical name wins over
- * the physical name {@code @Entity(value)} that the runtime lookup also accepts. No match, or several, is unresolved,
- * because the classpath is never scanned for a name.
+ * declares in its package, then among the entities of the current compilation. The physical name
+ * {@code @Entity(value)} that the runtime lookup also accepts is honored too, but when the logical and the physical
+ * lookups designate different entities, or several entities match, the name is unresolved, because the classpath is
+ * never scanned for a name.
  * Internal implementation; not part of the supported API.
  */
 final class EntityContexts {
@@ -99,11 +100,9 @@ final class EntityContexts {
                 .equals(local.getQualifiedName().toString()))) {
             scoped.add(declaration(local));
         }
-        List<EntityDeclaration> found = EntityNameMatches.find(name, List.of(scoped, List.copyOf(compiled.get())));
-        return found.size() == 1
-                ? Optional.ofNullable(elements.getTypeElement(found.getFirst().qualifiedName())).map(this::of)
-                        .map(StaticValue::of).orElseGet(StaticValue::unresolved)
-                : StaticValue.unresolved();
+        Match found = EntityNameMatches.find(name, List.of(scoped, List.copyOf(compiled.get())));
+        return found.entity().map(entity -> elements.getTypeElement(entity.qualifiedName())).map(this::of)
+                .map(StaticValue::of).orElseGet(StaticValue::unresolved);
     }
 
     private EntityDeclaration declaration(TypeElement type) {
