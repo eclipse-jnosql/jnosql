@@ -21,11 +21,15 @@ import org.eclipse.jnosql.mapping.validator.query.QueryStatementParser;
 import java.util.Optional;
 
 /**
- * A statically known Jakarta Query text passed to a template, parsed with the grammar the repositories use, and the entity
- * it names when that entity can be reliably resolved. Template calls have no method signature, return type or parameter
- * binding to validate, so only the text is examined.
+ * A statically known Jakarta Query text passed to a template, parsed once with the grammar the repositories use, and the
+ * entity it names when that entity can be reliably resolved. Template calls have no method signature, return type or
+ * parameter binding to validate, so only the text is examined.
+ *
+ * @param subject   the validation subject of the invocation
+ * @param statement the parsed query
+ * @param entity    the entity the query names, when it could be reliably resolved
  */
-record TemplateQuery(QueryStatement statement, Optional<EntityContext> entity) {
+record TemplateQuery(String subject, QueryStatement statement, Optional<EntityContext> entity) {
 
     static Optional<TemplateQuery> of(QueryInvocation invocation) {
         if (invocation.role() != Role.QUERY_TEXT) {
@@ -35,7 +39,7 @@ record TemplateQuery(QueryStatement statement, Optional<EntityContext> entity) {
             QueryStatement statement = QueryStatementParser.parse(text);
             Optional<EntityContext> entity = statement.valid() && statement.hasEntity()
                     ? invocation.lookup().find(statement.entity()).value() : Optional.empty();
-            return new TemplateQuery(statement, entity);
+            return new TemplateQuery(invocation.subject(), statement, entity);
         });
     }
 }
