@@ -17,6 +17,7 @@ package org.eclipse.jnosql.mapping.validator.model;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.stream.Stream;
@@ -24,9 +25,9 @@ import java.util.stream.Stream;
 /**
  * Finds the entities a Jakarta Query entity name refers to, for template and repository queries alike. The logical name
  * is the standard one, while the semistructured runtime looks a name up by physical name first. When the two kinds of
- * match designate different entities the execution contract cannot be established, so every candidate is returned and
- * the caller treats the name as unresolved. Within a kind of match the pools are tried in order, so that a nearer pool
- * shadows a farther one.
+ * match designate different entities the execution contract cannot be established, which is reported as a conflict and
+ * is not the same as a name that several entities genuinely share. Within a kind of match the pools are tried in order,
+ * so that a nearer pool shadows a farther one.
  * Internal implementation; not part of the supported API.
  */
 public final class EntityNameMatches {
@@ -35,23 +36,59 @@ public final class EntityNameMatches {
     }
 
     /**
-     * Returns the entities the name designates.
+     * The outcome of a lookup.
+     *
+     * @param kind     how reliable the lookup is
+     * @param entities the candidate entities: one when resolved, several when ambiguous or conflicting
+     */
+    public record Match(Kind kind, List<EntityDeclaration> entities) {
+
+        /**
+         * How reliable a lookup is.
+         */
+        public enum Kind {
+            /** One entity can be determined reliably. */
+            RESOLVED,
+            /** No entity carries the name. */
+            UNRESOLVED,
+            /** Several entities share the name. */
+            AMBIGUOUS,
+            /** The logical and physical lookups designate different entities. */
+            CONFLICTING
+        }
+
+        /**
+         * Returns the entity when the lookup is reliable.
+         *
+         * @return the entity, empty unless the kind is {@link Kind#RESOLVED}
+         */
+        public Optional<EntityDeclaration> entity() {
+            return kind == Kind.RESOLVED ? Optional.of(entities.get(0)) : Optional.empty();
+        }
+    }
+
+    /**
+     * Looks the name up.
      *
      * @param name  the entity name written in the query
      * @param pools the declarations to search, nearest first
-     * @return one entity when the name is reliable, several when it is ambiguous or the logical and physical lookups
-     * disagree, empty when none matches
+     * @return the outcome of the lookup
      * @throws NullPointerException when an argument is {@code null}
      */
-    public static List<EntityDeclaration> find(String name, List<? extends Collection<EntityDeclaration>> pools) {
+    public static Match find(String name, List<? extends Collection<EntityDeclaration>> pools) {
         Objects.requireNonNull(name, "name is required");
         Objects.requireNonNull(pools, "pools is required");
         List<EntityDeclaration> logical = first(name, pools, EntityNames::isLogical);
         List<EntityDeclaration> physical = first(name, pools, EntityNames::isRegisteredAs);
-        if (logical.isEmpty() || physical.isEmpty() || Set.copyOf(logical).equals(Set.copyOf(physical))) {
-            return logical.isEmpty() ? physical : logical;
+        if (!logical.isEmpty() && !physical.isEmpty() && !Set.copyOf(logical).equals(Set.copyOf(physical))) {
+            return new Match(Match.Kind.CONFLICTING, Stream.concat(logical.stream(), physical.stream()).distinct().toList());
         }
-        return Stream.concat(logical.stream(), physical.stream()).distinct().toList();
+        List<EntityDeclaration> found = logical.isEmpty() ? physical : logical;
+        return switch (found.size()) {
+            case 0 -> new Match(Match.Kind.UNRESOLVED, found);
+            case 1 -> new Match(Match.Kind.RESOLVED, found);
+            default -> new Match(Match.Kind.AMBIGUOUS, found);
+        };
     }
 
     private static List<EntityDeclaration> first(String name, List<? extends Collection<EntityDeclaration>> pools,
