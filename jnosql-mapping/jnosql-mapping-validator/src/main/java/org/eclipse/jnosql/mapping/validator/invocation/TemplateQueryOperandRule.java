@@ -25,18 +25,20 @@ import java.util.List;
  * Reports the comparisons of a template query that the attribute type does not support or whose operands do not match it.
  * Parameter types are not known for a template call, so a placeholder operand is never checked.
  */
-final class TemplateQueryOperandRule implements ValidationRule<QueryInvocation> {
+final class TemplateQueryOperandRule implements ValidationRule<TemplateQuery> {
 
     static final String ID = "QRY-006";
 
     @Override
-    public List<ValidationViolation> validate(QueryInvocation invocation) {
-        return TemplateQuery.of(invocation).filter(query -> query.statement().valid())
-                .flatMap(query -> query.entity().map(entity -> QueryStatementChecks
+    public List<ValidationViolation> validate(TemplateQuery query) {
+        if (!query.statement().valid()) {
+            return List.of();
+        }
+        return query.entity().map(entity -> QueryStatementChecks
                         .typeProblems(query.statement(), entity.attributes(), placeholder -> Optional.empty()).stream()
-                        .map(problem -> ValidationViolation.of(ID, invocation.subject(),
+                        .map(problem -> ValidationViolation.of(ID, query.subject(),
                                 "The template query is invalid: " + problem.description(), problem.recommendation()))
-                        .toList()))
+                        .toList())
                 .orElse(List.of());
     }
 }
