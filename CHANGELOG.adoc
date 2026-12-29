@@ -16,6 +16,7 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 === Changed
 
 - Define Java 21 as the minimum version to run JNoSQL
+- Validate at compile time the Jakarta Query strings passed to templates and the attribute names of the standard, vector and time-series fluent queries, with the existing persistence validation mode (`ERROR`, `WARN`, `OFF`)
 - Adjustments at CustomRepositoryHandler to handle inheritance correctly
 - Include Cache on queries
 - Improve the human-readable `toString()` of query values, functions and operands, showing literals, parameters, attribute references and scalar expressions without evaluating them or exposing bound values
