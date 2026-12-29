@@ -15,6 +15,7 @@
 package org.eclipse.jnosql.mapping.validator.repository;
 
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
@@ -81,10 +82,12 @@ final class AnnotatedQueries {
         if (!statement.hasEntity()) {
             return entities.inferred(method);
         }
-        List<EntityDeclaration> named = repository.entities().values().stream()
-                .filter(declaration -> declaration.isEntity() && (declaration.simpleName().equals(statement.entity())
-                        || declaration.qualifiedName().equals(statement.entity())))
-                .toList();
+        List<EntityDeclaration> named = EntityNameMatches.find(statement.entity(), List.of(repository.entities().values()));
+        if (named.isEmpty()) {
+            named = repository.entities().values().stream()
+                    .filter(declaration -> declaration.isEntity() && declaration.qualifiedName().equals(statement.entity()))
+                    .toList();
+        }
         return switch (named.size()) {
             case 0 -> EntityResolution.of(Status.UNRESOLVED, statement.entity());
             case 1 -> EntityResolution.resolved(named.get(0).qualifiedName(), "named " + statement.entity());
