@@ -17,41 +17,47 @@ package org.eclipse.jnosql.mapping.validator.model;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.stream.Stream;
 
 /**
- * Finds the entities a Jakarta Query entity name refers to, for template and repository queries alike. A logical name
- * match anywhere wins over a physical name match; within a kind of match the pools are tried in order, so that a nearer
- * pool shadows a farther one. The caller decides what several matches mean.
+ * Finds the entities a Jakarta Query entity name refers to, for template and repository queries alike. The logical name
+ * is the standard one, while the semistructured runtime looks a name up by physical name first. When the two kinds of
+ * match designate different entities the execution contract cannot be established, so every candidate is returned and
+ * the caller treats the name as unresolved. Within a kind of match the pools are tried in order, so that a nearer pool
+ * shadows a farther one.
  * Internal implementation; not part of the supported API.
  */
 public final class EntityNameMatches {
-
-    private static final List<BiPredicate<EntityNames, String>> KINDS = List.of(EntityNames::isLogical, EntityNames::isRegisteredAs);
 
     private EntityNameMatches() {
     }
 
     /**
-     * Returns the entities of the first pool that has a match, for the strongest kind of match.
+     * Returns the entities the name designates.
      *
      * @param name  the entity name written in the query
      * @param pools the declarations to search, nearest first
-     * @return the matching entities, empty when none matches
+     * @return one entity when the name is reliable, several when it is ambiguous or the logical and physical lookups
+     * disagree, empty when none matches
      * @throws NullPointerException when an argument is {@code null}
      */
     public static List<EntityDeclaration> find(String name, List<? extends Collection<EntityDeclaration>> pools) {
         Objects.requireNonNull(name, "name is required");
         Objects.requireNonNull(pools, "pools is required");
-        for (BiPredicate<EntityNames, String> kind : KINDS) {
-            for (Collection<EntityDeclaration> pool : pools) {
-                List<EntityDeclaration> found = pool.stream()
-                        .filter(declaration -> declaration.isEntity() && kind.test(declaration.names(), name)).toList();
-                if (!found.isEmpty()) {
-                    return found;
-                }
-            }
+        List<EntityDeclaration> logical = first(name, pools, EntityNames::isLogical);
+        List<EntityDeclaration> physical = first(name, pools, EntityNames::isRegisteredAs);
+        if (logical.isEmpty() || physical.isEmpty() || Set.copyOf(logical).equals(Set.copyOf(physical))) {
+            return logical.isEmpty() ? physical : logical;
         }
-        return List.of();
+        return Stream.concat(logical.stream(), physical.stream()).distinct().toList();
+    }
+
+    private static List<EntityDeclaration> first(String name, List<? extends Collection<EntityDeclaration>> pools,
+                                                 BiPredicate<EntityNames, String> kind) {
+        return pools.stream()
+                .map(pool -> pool.stream().filter(declaration -> declaration.isEntity() && kind.test(declaration.names(), name)).toList())
+                .filter(found -> !found.isEmpty()).findFirst().orElse(List.of());
     }
 }
