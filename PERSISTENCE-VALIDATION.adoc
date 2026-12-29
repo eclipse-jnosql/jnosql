@@ -477,8 +477,15 @@ physical database name `@Entity(value)` does not define it. For `@Entity(value =
 `Product`, `FROM CatalogItem` resolves to `Product`, and `FROM Product` does not, unless another entity is named so. The
 runtime also finds an entity by its physical name, ignoring case, so that name is accepted when no logical name
 matches, except for a subclass of an `@Inheritance` root that does not declare `@Inheritance` itself, which the runtime
-does not register by name. The entities considered are those the calling class imports or declares in its package, then
-those of the current compilation. When several entities match at the same step the name is left unresolved. The
+does not register by name. When the logical name designates one entity and the physical name another, the semistructured
+runtime and the Jakarta NoSQL specification disagree on which one is meant (the runtime tries the physical name first),
+so the name is left unresolved: the query syntax is still checked, but attributes and operands are not. With
+`@Entity(value = "inventory", name = "CatalogItem")` on `Stock` and `@Entity(value = "CatalogItem", name = "WarehouseItem")`
+on `Depot`, `FROM CatalogItem` is skipped, while `FROM inventory` and `FROM WarehouseItem` are fully validated. The
+entities considered are those the calling class imports or declares in its package, then
+those of the current compilation. When several entities match at the same step the name is left unresolved. A
+repository only knows the entities its method signatures reference, so a colliding entity that no method mentions
+cannot be seen. The
 classpath is never scanned. Fluent chains use the entity class literal and are not affected.
 
 Repository `@Query` methods follow the same naming rules, through the same matching, over the entities known to the
