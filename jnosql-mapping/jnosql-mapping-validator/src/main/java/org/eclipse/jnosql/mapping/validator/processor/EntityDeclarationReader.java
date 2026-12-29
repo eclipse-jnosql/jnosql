@@ -19,6 +19,7 @@ import org.eclipse.jnosql.mapping.validator.model.ConstructorDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.ConverterReference;
 import org.eclipse.jnosql.mapping.validator.model.Embedding;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.EntityNames;
 import org.eclipse.jnosql.mapping.validator.model.ParameterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.StaticMember;
 import org.eclipse.jnosql.mapping.validator.model.TypeDescriptor;
@@ -77,7 +78,19 @@ final class EntityDeclarationReader {
         return new EntityDeclaration(type.getQualifiedName().toString(), type.getSimpleName().toString(),
                 describe(kind), has(type, ENTITY), has(type, MAPPED_SUPERCLASS), has(type, EMBEDDABLE),
                 type.getModifiers().contains(Modifier.ABSTRACT), unsupported, ConverterReader.isInner(type), record,
-                attributes(hierarchy), staticMembers(hierarchy), constructors(type, record));
+                attributes(hierarchy), staticMembers(hierarchy), constructors(type, record), names(type));
+    }
+
+    private EntityNames names(TypeElement type) {
+        String simple = type.getSimpleName().toString();
+        boolean inheritedName = !has(type, INHERITANCE) && type.getSuperclass() instanceof DeclaredType parent
+                && has(parent.asElement(), INHERITANCE);
+        return new EntityNames(entityText(type, "name", simple), entityText(type, "value", simple), !inheritedName);
+    }
+
+    private String entityText(TypeElement type, String attribute, String fallback) {
+        return annotations.value(type, ENTITY, attribute).map(Object::toString).filter(text -> !text.isBlank())
+                .orElse(fallback);
     }
 
     private static String describe(ElementKind kind) {
