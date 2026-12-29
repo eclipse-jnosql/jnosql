@@ -33,6 +33,8 @@ class QueryValidationTest {
                 @Id String id; @Column String name; @Column BigDecimal price; @Column int stock; @Column Address address;
             }
             @Entity record Label(@Id String id, @Column String text) { }
+            @Entity class Article { @Id String id; @Column String author; @Column int year; @Column String title; }
+            @Entity class SensorReading { @Id String id; @Column String sensor; @Column double value; @Column java.time.Instant time; }
             class Other { Other query(String text) { return this; } Other where(String name) { return this; } }
             """;
 
@@ -180,6 +182,42 @@ class QueryValidationTest {
 
         assertThat(outcome.messages(Diagnostic.Kind.ERROR)).isEmpty();
         assertThat(outcome.success()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should validate vector and time-series chains with the shared attribute rule, ignoring non-attribute arguments")
+    void shouldValidateSpecializedFluentAttributes() throws Exception {
+        Outcome outcome = compile("""
+                class Service {
+                    static final String AUTHOR = "author";
+                    VectorTemplate vector; TimeSeriesTemplate series; Other other;
+                    void run(float[] embedding, String dynamic) {
+                        vector.search(Article.class).vector(embedding).where("author").eq("Otavio").and("year").gte(2024).threshold(0.5f).limit(5).result();
+                        vector.search(Article.class).vector(embedding).where(AUTHOR).eq("x").or("title").eq("y");
+                        vector.search(Article.class).vector(embedding).where("vector").eq("x").and("vbad2").eq(1).or("vbad3").eq(2);
+                        vector.search(Article.class).vector(embedding).where(dynamic).eq(1);
+                        series.select(SensorReading.class).where("sensor").eq("sensor-1").last(java.time.Duration.ofHours(24)).latest(10);
+                        series.select(SensorReading.class).where("sensor").eq("s").and("value").gte(1).since(java.time.Instant.EPOCH).earliest(3);
+                        series.select(SensorReading.class).where("sbad1").eq("s").and("sbad2").eq(1).last(java.time.Duration.ofDays(1)).latest(1);
+                        series.select(SensorReading.class).orderBy("sbad3").asc().orderBy("time").desc().latest(2);
+                        series.select(SensorReading.class).where("sensor").eq("s").orderBy("sbad4").desc();
+                        series.select(SensorReading.class).last(java.time.Duration.ZERO).and("sbad5");
+                        other.where("missing").where("missing");
+                    }
+                }
+                """);
+
+        assertThat(outcome.success()).isFalse();
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(8)
+                .allSatisfy(message -> assertThat(message).contains("[JNoSQL QRY-003]"))
+                .anySatisfy(message -> assertThat(message).contains("'sbad5'", "SensorReading"))
+                .anySatisfy(message -> assertThat(message).contains("'vector'", "Article"))
+                .anySatisfy(message -> assertThat(message).contains("'vbad2'", "Article"))
+                .anySatisfy(message -> assertThat(message).contains("'vbad3'", "Article"))
+                .anySatisfy(message -> assertThat(message).contains("'sbad1'", "SensorReading"))
+                .anySatisfy(message -> assertThat(message).contains("'sbad2'", "SensorReading"))
+                .anySatisfy(message -> assertThat(message).contains("'sbad3'", "SensorReading"))
+                .anySatisfy(message -> assertThat(message).contains("'sbad4'", "SensorReading"));
     }
 
     @Test
