@@ -18,10 +18,12 @@ import org.eclipse.jnosql.mapping.validator.invocation.EntityContext;
 import org.eclipse.jnosql.mapping.validator.invocation.EntityLookup;
 import org.eclipse.jnosql.mapping.validator.invocation.StaticValue;
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
+import org.eclipse.jnosql.mapping.validator.model.EntityNames;
 import org.eclipse.jnosql.mapping.validator.query.PersistentAttributes;
 
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -29,13 +31,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
+
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.ENTITY;
+import static org.eclipse.jnosql.mapping.validator.processor.Annotations.has;
 
 /**
- * Provides the entity contexts of one compilation, each read once. A queried name resolves like a Java simple name from
- * the calling class: through its single-type imports, then its package, then to the only entity of the current
- * compilation that declares it. Anything else is unresolved, because the classpath is never scanned for a name.
+ * Provides the entity contexts of one compilation, each read once. A queried name is the logical entity name, which is
+ * {@code @Entity(name)} or else the Java simple name. It resolves among the entities the calling class imports or
+ * declares in its package, then among the entities of the current compilation; at each step the logical name wins over
+ * the physical name {@code @Entity(value)} that the runtime lookup also accepts. No match, or several, is unresolved,
+ * because the classpath is never scanned for a name.
  * Internal implementation; not part of the supported API.
  */
 final class EntityContexts {
@@ -44,6 +51,7 @@ final class EntityContexts {
     private final EntityDeclarationReader reader;
     private final Supplier<Collection<EntityDeclaration>> compiled;
     private final Map<String, EntityContext> contexts = new HashMap<>();
+    private final Map<String, EntityDeclaration> declarations = new HashMap<>();
 
     EntityContexts(Elements elements, EntityDeclarationReader reader, Supplier<Collection<EntityDeclaration>> compiled) {
         this.elements = elements;
@@ -60,25 +68,66 @@ final class EntityContexts {
      */
     EntityLookup visibleFrom(String packageName, Collection<String> imports) {
         Map<String, StaticValue<EntityContext>> resolved = new HashMap<>();
-        return name -> resolved.computeIfAbsent(name, key -> resolve(packageName, imports, key));
+        Imported imported = new Imported(imports);
+        return name -> resolved.computeIfAbsent(name, key -> resolve(packageName, imported.declarations(), key));
     }
 
-    private StaticValue<EntityContext> resolve(String packageName, Collection<String> imports, String name) {
-        String local = packageName.isEmpty() ? name : packageName + "." + name;
-        Stream<String> scoped = Stream.concat(imports.stream().filter(type -> type.endsWith("." + name)), Stream.of(local));
-        return scoped.map(elements::getTypeElement).filter(Objects::nonNull).findFirst()
-                .or(() -> uniqueCompiled(name)).map(this::of).filter(context -> context.entity().isEntity())
-                .map(StaticValue::of).orElseGet(StaticValue::unresolved);
+    /**
+     * The entities a compilation unit imports, read when its first query needs them.
+     */
+    private final class Imported {
+
+        private final Collection<String> names;
+        private List<EntityDeclaration> declarations;
+
+        private Imported(Collection<String> names) {
+            this.names = names;
+        }
+
+        private List<EntityDeclaration> declarations() {
+            if (declarations == null) {
+                declarations = names.stream().map(elements::getTypeElement).filter(Objects::nonNull)
+                        .filter(type -> has(type, ENTITY)).map(EntityContexts.this::declaration).toList();
+            }
+            return declarations;
+        }
     }
 
-    private Optional<TypeElement> uniqueCompiled(String name) {
-        List<EntityDeclaration> named = compiled.get().stream()
-                .filter(declaration -> declaration.isEntity() && declaration.simpleName().equals(name)).toList();
-        return named.size() == 1 ? Optional.ofNullable(elements.getTypeElement(named.get(0).qualifiedName())) : Optional.empty();
+    private StaticValue<EntityContext> resolve(String packageName, List<EntityDeclaration> imported, String name) {
+        List<EntityDeclaration> scoped = new ArrayList<>(imported);
+        TypeElement local = elements.getTypeElement(packageName.isEmpty() ? name : packageName + "." + name);
+        if (local != null && has(local, ENTITY) && imported.stream().noneMatch(declaration -> declaration.qualifiedName()
+                .equals(local.getQualifiedName().toString()))) {
+            scoped.add(declaration(local));
+        }
+        List<EntityDeclaration> found = matching(scoped, name, EntityNames::isLogical);
+        if (found.isEmpty()) {
+            found = matching(List.copyOf(compiled.get()), name, EntityNames::isLogical);
+        }
+        if (found.isEmpty()) {
+            found = matching(scoped, name, EntityNames::isRegisteredAs);
+        }
+        if (found.isEmpty()) {
+            found = matching(List.copyOf(compiled.get()), name, EntityNames::isRegisteredAs);
+        }
+        return found.size() == 1
+                ? Optional.ofNullable(elements.getTypeElement(found.getFirst().qualifiedName())).map(this::of)
+                        .map(StaticValue::of).orElseGet(StaticValue::unresolved)
+                : StaticValue.unresolved();
+    }
+
+    private static List<EntityDeclaration> matching(List<EntityDeclaration> pool, String name,
+                                                    BiPredicate<EntityNames, String> match) {
+        return pool.stream().filter(declaration -> declaration.isEntity() && match.test(declaration.names(), name))
+                .toList();
+    }
+
+    private EntityDeclaration declaration(TypeElement type) {
+        return declarations.computeIfAbsent(type.getQualifiedName().toString(), key -> reader.read(type));
     }
 
     private EntityContext read(TypeElement type) {
-        EntityDeclaration entity = reader.read(type);
+        EntityDeclaration entity = declaration(type);
         Map<String, EntityDeclaration> embeddables = new TreeMap<>();
         collect(type, embeddables);
         return new EntityContext(entity, PersistentAttributes.of(entity, embeddables.values()));
