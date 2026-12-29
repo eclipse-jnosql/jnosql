@@ -171,11 +171,14 @@ class RepositoryProcessorTest {
                 + "@Repository interface Products extends CrudRepository<Product, String> {"
                 + " @jakarta.data.repository.Query(\"FROM Other WHERE price > 1\") List<Product> logical();"
                 + " @jakarta.data.repository.Query(\"FROM Other WHERE stock > 1\") List<Product> collides();"
-                + " @jakarta.data.repository.Query(\"FROM Twin WHERE nothing > 1\") List<Product> ambiguous(); }";
+                + " @jakarta.data.repository.Query(\"FROM Twin WHERE nothing > 1\") List<Product> ambiguous();"
+                + " @jakarta.data.repository.Find List<A> firstTwin(); @jakarta.data.repository.Find List<B> secondTwin(); }";
 
         Outcome outcome = ProcessorCompilation.compile(null, code);
 
         assertThat(outcome.errorsOf("QRY-003")).hasSize(1).allMatch(message -> message.contains("stock"));
+        assertThat(outcome.errorsOf("QRY-002")).hasSize(1).allMatch(message -> message.contains("Twin"));
+        assertThat(outcome.jnosqlErrors()).hasSize(2);
     }
 
     @Test
@@ -195,6 +198,25 @@ class RepositoryProcessorTest {
 
         assertThat(outcome.errorsOf("QRY-003")).hasSize(3);
         assertThat(outcome.errorsOf("QRY-001")).hasSize(1);
+        assertThat(outcome.jnosqlErrors()).hasSize(4).noneMatch(message -> message.contains("QRY-002") || message.contains("QRY-006"));
+    }
+
+    @Test
+    @DisplayName("Should report nothing for a conflicting name, in every mode")
+    void shouldNotReportConflictingNames() throws Exception {
+        String code = "@Entity(value = \"inventory\", name = \"CatalogItem\") class Stock { @Id String id; @Column int price; }"
+                + "@Entity(value = \"CatalogItem\", name = \"WarehouseItem\") class Depot { @Id String id; @Column int capacity; }"
+                + "@Repository interface Stocks extends CrudRepository<Stock, String> {"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE missing > 'text'\") List<Stock> conflict();"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE capacity > 1\") List<Depot> known(); }";
+
+        for (String mode : new String[]{null, "WARN", "OFF"}) {
+            Outcome outcome = ProcessorCompilation.compile(mode, code);
+
+            assertThat(outcome.success()).as(String.valueOf(mode)).isTrue();
+            assertThat(outcome.jnosqlErrors()).as(String.valueOf(mode)).isEmpty();
+            assertThat(outcome.warnings()).as(String.valueOf(mode)).noneMatch(message -> message.contains("[JNoSQL"));
+        }
     }
 
     @Test
