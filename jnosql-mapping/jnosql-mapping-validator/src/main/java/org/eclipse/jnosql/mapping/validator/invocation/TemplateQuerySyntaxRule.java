@@ -22,16 +22,17 @@ import java.util.List;
 /**
  * Reports a template query text that is not valid Jakarta Query, whatever the template specialization.
  */
-final class TemplateQuerySyntaxRule implements ValidationRule<QueryInvocation> {
+final class TemplateQuerySyntaxRule implements ValidationRule<TemplateQuery> {
 
     static final String ID = "QRY-001";
 
     @Override
-    public List<ValidationViolation> validate(QueryInvocation invocation) {
-        return TemplateQuery.of(invocation).filter(query -> !query.statement().valid())
-                .map(query -> ValidationViolation.of(ID, invocation.subject(),
-                        "The template query is not valid Jakarta Query: " + query.statement().error().lines().findFirst().orElse("")
-                                + ".", "Correct the query text so that it follows the Jakarta Query grammar."))
-                .stream().toList();
+    public List<ValidationViolation> validate(TemplateQuery query) {
+        if (query.statement().valid()) {
+            return List.of();
+        }
+        return List.of(ValidationViolation.of(ID, query.subject(),
+                "The template query is not valid Jakarta Query: " + query.statement().error().lines().findFirst().orElse("") + ".",
+                "Correct the query text so that it follows the Jakarta Query grammar."));
     }
 }
