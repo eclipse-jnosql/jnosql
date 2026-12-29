@@ -59,13 +59,16 @@ final class EntityContexts {
      * Returns the lookup for a class declared in the package and importing the types, which are single-type imports.
      */
     EntityLookup visibleFrom(String packageName, Collection<String> imports) {
-        return name -> {
-            String local = packageName.isEmpty() ? name : packageName + "." + name;
-            Stream<String> scoped = Stream.concat(imports.stream().filter(type -> type.endsWith("." + name)), Stream.of(local));
-            return scoped.map(elements::getTypeElement).filter(Objects::nonNull).findFirst()
-                    .or(() -> uniqueCompiled(name)).map(this::of).filter(context -> context.entity().isEntity())
-                    .map(StaticValue::of).orElseGet(StaticValue::unresolved);
-        };
+        Map<String, StaticValue<EntityContext>> resolved = new HashMap<>();
+        return name -> resolved.computeIfAbsent(name, key -> resolve(packageName, imports, key));
+    }
+
+    private StaticValue<EntityContext> resolve(String packageName, Collection<String> imports, String name) {
+        String local = packageName.isEmpty() ? name : packageName + "." + name;
+        Stream<String> scoped = Stream.concat(imports.stream().filter(type -> type.endsWith("." + name)), Stream.of(local));
+        return scoped.map(elements::getTypeElement).filter(Objects::nonNull).findFirst()
+                .or(() -> uniqueCompiled(name)).map(this::of).filter(context -> context.entity().isEntity())
+                .map(StaticValue::of).orElseGet(StaticValue::unresolved);
     }
 
     private Optional<TypeElement> uniqueCompiled(String name) {
