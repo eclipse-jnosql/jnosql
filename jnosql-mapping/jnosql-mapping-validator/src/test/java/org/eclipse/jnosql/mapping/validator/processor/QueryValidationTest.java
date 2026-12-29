@@ -289,7 +289,7 @@ class QueryValidationTest {
     }
 
     @Test
-    @DisplayName("Should prefer the logical name over a Java class name or physical name and accept the runtime physical lookup")
+    @DisplayName("Should leave a name unresolved when its logical and physical lookups disagree, and accept the runtime physical lookup")
     void shouldPreferLogicalNamesOverCollisions() throws Exception {
         Outcome outcome = compile("""
                 @Entity(name = "Box") class Parcel { @Id String id; @Column String weight; }
@@ -310,9 +310,34 @@ class QueryValidationTest {
                 """);
 
         assertThat(outcome.success()).isFalse();
-        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(2)
-                .anySatisfy(message -> assertThat(message).contains("'volume'", "Parcel"))
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(1)
                 .anySatisfy(message -> assertThat(message).contains("'slotz'", "Rack"));
+    }
+
+    @Test
+    @DisplayName("Should validate against a name only when logical and physical lookups agree, and still report syntax")
+    void shouldSkipConflictingLogicalAndPhysicalNames() throws Exception {
+        Outcome outcome = compile("""
+                @Entity(value = "inventory", name = "CatalogItem") class Stock { @Id String id; @Column String price; }
+                @Entity(value = "CatalogItem", name = "WarehouseItem") class Depot { @Id String id; @Column String capacity; }
+                class Service {
+                    Template template;
+                    void run() {
+                        template.query("FROM CatalogItem WHERE missing = 1");
+                        template.typedQuery("FROM CatalogItem WHERE missing = 1", Stock.class);
+                        template.query("FROM catalogitem WHERE missing = 1");
+                        template.query("FROM WarehouseItem WHERE capacity = 1");
+                        template.query("FROM WarehouseItem WHERE missing = 1");
+                        template.query("FROM inventory WHERE missing = 1");
+                        template.query("FROM CatalogItem WHERE");
+                    }
+                }
+                """);
+
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(4)
+                .anySatisfy(message -> assertThat(message).contains("'missing'", "Stock"))
+                .anySatisfy(message -> assertThat(message).contains("'missing'", "Depot"))
+                .anySatisfy(message -> assertThat(message).contains("QRY-001"));
     }
 
     @Test
