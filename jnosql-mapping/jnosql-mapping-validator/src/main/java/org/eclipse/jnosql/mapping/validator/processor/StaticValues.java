@@ -48,6 +48,9 @@ final class StaticValues {
     }
 
     StaticValue<TypeElement> entity(TreePath expression) {
+        if (expression.getLeaf() instanceof ParenthesizedTree parenthesized) {
+            return entity(new TreePath(expression, parenthesized.getExpression()));
+        }
         if (expression.getLeaf() instanceof MemberSelectTree select && select.getIdentifier().contentEquals("class")
                 && trees.getTypeMirror(new TreePath(expression, select.getExpression())) instanceof DeclaredType declared
                 && declared.asElement() instanceof TypeElement element) {
@@ -59,7 +62,8 @@ final class StaticValues {
     private Optional<Object> constant(TreePath expression) {
         Tree leaf = expression.getLeaf();
         return switch (leaf.getKind()) {
-            case STRING_LITERAL, INT_LITERAL, LONG_LITERAL, CHAR_LITERAL, BOOLEAN_LITERAL ->
+            case STRING_LITERAL, INT_LITERAL, LONG_LITERAL, FLOAT_LITERAL, DOUBLE_LITERAL, CHAR_LITERAL,
+                 BOOLEAN_LITERAL ->
                     Optional.ofNullable(((LiteralTree) leaf).getValue());
             case PARENTHESIZED -> constant(new TreePath(expression, ((ParenthesizedTree) leaf).getExpression()));
             case PLUS -> concatenation(expression, (BinaryTree) leaf);
