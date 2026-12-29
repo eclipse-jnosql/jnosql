@@ -73,16 +73,32 @@ class QueryInspectionTest {
             new Source("org.eclipse.jnosql.mapping.vector.VectorSearch", "package org.eclipse.jnosql.mapping.vector;"
                     + " public interface VectorSearch {"
                     + " interface MapperFrom<T> { MapperVector<T> vector(float[] vector); }"
-                    + " interface MapperVector<T> { MapperNameCondition<T> where(String name); }"
-                    + " interface MapperNameCondition<T> { MapperWhere<T> eq(Object value); }"
-                    + " interface MapperWhere<T> { MapperNameCondition<T> and(String name); MapperNameCondition<T> or(String name); } }"),
+                    + " interface MapperVector<T> { MapperNameCondition<T> where(String name); MapperThreshold<T> threshold(float value);"
+                    + " MapperLimit<T> limit(int limit); }"
+                    + " interface MapperNameCondition<T> { MapperWhere<T> eq(Object value); MapperWhere<T> gte(Object value); }"
+                    + " interface MapperWhere<T> { MapperNameCondition<T> and(String name); MapperNameCondition<T> or(String name);"
+                    + " MapperThreshold<T> threshold(float value); MapperLimit<T> limit(int limit); }"
+                    + " interface MapperThreshold<T> { MapperLimit<T> limit(int limit); }"
+                    + " interface MapperLimit<T> { java.util.List<T> result(); } }"),
             new Source("org.eclipse.jnosql.mapping.timeseries.TimeSeriesTemplate", "package org.eclipse.jnosql.mapping.timeseries;"
                     + " public interface TimeSeriesTemplate extends org.eclipse.jnosql.mapping.semistructured.SemiStructuredTemplate {"
                     + " @Override <T> TimeSeriesQuery.From select(Class<T> type); }"),
             new Source("org.eclipse.jnosql.mapping.timeseries.TimeSeriesQuery", "package org.eclipse.jnosql.mapping.timeseries;"
                     + " public interface TimeSeriesQuery {"
-                    + " interface From extends jakarta.nosql.QueryMapper.MapperFrom { @Override NameCondition where(String name); }"
-                    + " interface NameCondition extends jakarta.nosql.QueryMapper.MapperNameCondition { } }"));
+                    + " interface Chronological { <T> java.util.List<T> latest(int count); <T> java.util.List<T> earliest(int count); }"
+                    + " interface Interval extends Chronological { Where since(java.time.temporal.Temporal start);"
+                    + " Where last(java.time.Duration duration); }"
+                    + " interface From extends jakarta.nosql.QueryMapper.MapperFrom, Interval {"
+                    + " @Override NameCondition where(String name); @Override Order orderBy(String name); }"
+                    + " interface Where extends jakarta.nosql.QueryMapper.MapperWhere, Interval {"
+                    + " @Override NameCondition and(String name); @Override NameCondition or(String name);"
+                    + " @Override Order orderBy(String name); }"
+                    + " interface NameCondition extends jakarta.nosql.QueryMapper.MapperNameCondition {"
+                    + " @Override <T> Where eq(T value); @Override <T> Where gte(T value); }"
+                    + " interface Order extends jakarta.nosql.QueryMapper.MapperOrder {"
+                    + " @Override NameOrder asc(); @Override NameOrder desc(); }"
+                    + " interface NameOrder extends jakarta.nosql.QueryMapper.MapperNameOrder, Chronological {"
+                    + " @Override Order orderBy(String name); } }"));
 
     private static final class Source extends SimpleJavaFileObject {
         private final String code;
