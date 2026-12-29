@@ -19,7 +19,6 @@ import org.eclipse.jnosql.mapping.validator.diagnostic.ValidationViolation;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContract.Role;
 import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocation;
-import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -113,7 +112,7 @@ class QueryInspectionTest {
         List<String> describe(Role role) {
             return seen.stream().filter(invocation -> invocation.role() == role)
                     .map(invocation -> invocation.argument().value().orElse("?") + "@"
-                            + invocation.entity().value().map(EntityDeclaration::simpleName).orElse("?")).toList();
+                            + invocation.entity().value().map(context -> context.entity().simpleName()).orElse("?")).toList();
         }
     }
 
@@ -143,7 +142,7 @@ class QueryInspectionTest {
         }
     }
 
-    private record Outcome(boolean success, List<Diagnostic<? extends JavaFileObject>> diagnostics) {
+    record Outcome(boolean success, List<Diagnostic<? extends JavaFileObject>> diagnostics) {
 
         List<String> messages(Diagnostic.Kind kind) {
             return diagnostics.stream().filter(item -> item.getKind() == kind).map(item -> item.getMessage(null)).toList();
@@ -151,6 +150,10 @@ class QueryInspectionTest {
     }
 
     private static Outcome compile(String mode, Recorder recorder, Processor other, String code) throws Exception {
+        return compile(mode, List.of(recorder), other, code);
+    }
+
+    static Outcome compile(String mode, List<ValidationRule<QueryInvocation>> rules, Processor other, String code) throws Exception {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         Path classes = Files.createTempDirectory("jnosql-inspection");
         try {
@@ -166,7 +169,7 @@ class QueryInspectionTest {
             if (other != null) {
                 processors.add(other);
             }
-            processors.add(new PersistenceValidationProcessor(List.of(recorder)));
+            processors.add(new PersistenceValidationProcessor(rules));
             task.setProcessors(processors);
             return new Outcome(task.call(), diagnostics.getDiagnostics());
         } finally {
@@ -286,7 +289,7 @@ class QueryInspectionTest {
         assertThat(recorder.describe(Role.ENTITY_ENTRY)).containsExactlyInAnyOrder("?@Product", "?@Article", "?@Sensor", "?@Product");
         assertThat(recorder.seen).filteredOn(invocation -> invocation.role() == Role.ATTRIBUTE_NAME)
                 .filteredOn(invocation -> invocation.entity().value().isPresent())
-                .allMatch(invocation -> invocation.entity().value().orElseThrow().isEntity());
+                .allMatch(invocation -> invocation.entity().value().orElseThrow().entity().isEntity());
     }
 
     @Test
