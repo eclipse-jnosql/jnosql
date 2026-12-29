@@ -62,14 +62,19 @@ final class ContractResolver {
         return byName.isEmpty();
     }
 
-    Optional<MethodContract> resolve(ExecutableElement invoked) {
+    /**
+     * Resolves the contract of an invoked method, matching the methods the receiver type inherits that override a
+     * declaration, even from a superclass that does not itself implement the API.
+     */
+    Optional<MethodContract> resolve(ExecutableElement invoked, Optional<TypeElement> receiver) {
         List<Declared> candidates = byName.get(invoked.getSimpleName().toString());
         if (candidates == null || !(invoked.getEnclosingElement() instanceof TypeElement owner)) {
             return Optional.empty();
         }
+        TypeElement context = receiver.orElse(owner);
         return candidates.stream()
                 .filter(candidate -> candidate.declaration().equals(invoked)
-                        || elements.overrides(invoked, candidate.declaration(), owner))
+                        || elements.overrides(invoked, candidate.declaration(), context))
                 .map(Declared::contract).findFirst();
     }
 
