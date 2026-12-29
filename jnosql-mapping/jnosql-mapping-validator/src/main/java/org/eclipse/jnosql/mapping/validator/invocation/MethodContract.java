@@ -16,6 +16,8 @@ package org.eclipse.jnosql.mapping.validator.invocation;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.stream.IntStream;
 
 /**
  * A method of a persistence API whose invocations are inspected. A contract names a declaration; an invocation matches
@@ -29,6 +31,8 @@ import java.util.Objects;
  * @param argument       the index of the argument that carries what the {@code role} describes
  */
 public record MethodContract(String declaringType, String name, List<String> parameterTypes, Role role, int argument) {
+
+    private static final String CLASS = "java.lang.Class";
 
     /**
      * What an invocation of a contract provides.
@@ -56,5 +60,14 @@ public record MethodContract(String declaringType, String name, List<String> par
         if (argument < 0 || argument >= parameterTypes.size()) {
             throw new IllegalArgumentException("argument must be an index of the parameters of " + name);
         }
+    }
+
+    /**
+     * Returns the index of the parameter that is a {@code Class}, which names the entity of a query that omits it.
+     *
+     * @return the index, or empty when the method has no such parameter
+     */
+    public OptionalInt classArgument() {
+        return IntStream.range(0, parameterTypes.size()).filter(index -> CLASS.equals(parameterTypes.get(index))).findFirst();
     }
 }
