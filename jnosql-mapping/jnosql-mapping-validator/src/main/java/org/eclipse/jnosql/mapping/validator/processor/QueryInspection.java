@@ -21,16 +21,13 @@ import com.sun.source.util.TaskListener;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
 import org.eclipse.jnosql.mapping.validator.engine.QueryEngines;
+import org.eclipse.jnosql.mapping.validator.invocation.EntityLookup;
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContract;
 import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocation;
-import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 
 import javax.annotation.processing.ProcessingEnvironment;
-import javax.lang.model.element.TypeElement;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -45,19 +42,18 @@ final class QueryInspection implements TaskListener {
     private final Trees trees;
     private final ProcessingEnvironment environment;
     private final List<MethodContract> contracts;
-    private final EntityDeclarationReader reader;
+    private final EntityContexts contexts;
     private final QueryEngines engines;
     private final DiagnosticReporter reporter;
     private final Set<String> scanned = new HashSet<>();
-    private final Map<String, EntityDeclaration> declarations = new HashMap<>();
     private ContractResolver resolver;
 
     private QueryInspection(Trees trees, ProcessingEnvironment environment, List<MethodContract> contracts,
-                            EntityDeclarationReader reader, QueryEngines engines, DiagnosticReporter reporter) {
+                            EntityContexts contexts, QueryEngines engines, DiagnosticReporter reporter) {
         this.trees = trees;
         this.environment = environment;
         this.contracts = contracts;
-        this.reader = reader;
+        this.contexts = contexts;
         this.engines = engines;
         this.reporter = reporter;
     }
@@ -66,14 +62,14 @@ final class QueryInspection implements TaskListener {
      * Registers the inspection with the running compilation. It is not registered when the validation is disabled, there is
      * nothing to validate, or the compiler is not {@code javac}.
      */
-    static void register(ProcessingEnvironment environment, List<MethodContract> contracts, EntityDeclarationReader reader,
+    static void register(ProcessingEnvironment environment, List<MethodContract> contracts, EntityContexts contexts,
                          QueryEngines engines, DiagnosticReporter reporter) {
         if (!engines.invocation().isEnabled()) {
             return;
         }
         try {
             JavacTask task = JavacTask.instance(environment);
-            task.addTaskListener(new QueryInspection(Trees.instance(task), environment, contracts, reader, engines, reporter));
+            task.addTaskListener(new QueryInspection(Trees.instance(task), environment, contracts, contexts, engines, reporter));
         } catch (IllegalArgumentException notJavac) {
             // Query inspection needs the javac tree API; the entity and repository validation does not.
         }
@@ -91,9 +87,17 @@ final class QueryInspection implements TaskListener {
         TreePath path = trees.getPath(event.getTypeElement());
         if (!resolver.isEmpty() && path != null) {
             CompilationUnitTree unit = event.getCompilationUnit();
-            new InvocationScanner(trees, resolver, this::declaration, event.getTypeElement().getQualifiedName().toString(),
+            new InvocationScanner(trees, resolver, contexts, visibleFrom(unit),
+                    event.getTypeElement().getQualifiedName().toString(),
                     (argument, invocation) -> validate(unit, argument, invocation)).scan(path, null);
         }
+    }
+
+    private EntityLookup visibleFrom(CompilationUnitTree unit) {
+        String packageName = unit.getPackageName() == null ? "" : unit.getPackageName().toString();
+        List<String> imports = unit.getImports().stream().filter(item -> !item.isStatic())
+                .map(item -> item.getQualifiedIdentifier().toString()).filter(name -> !name.endsWith(".*")).toList();
+        return contexts.visibleFrom(packageName, imports);
     }
 
     private void validate(CompilationUnitTree unit, TreePath argument, QueryInvocation invocation) {
@@ -104,9 +108,5 @@ final class QueryInspection implements TaskListener {
             reporter.report(violations, location,
                     (kind, message) -> trees.printMessage(kind, message, argument.getLeaf(), unit));
         }
-    }
-
-    private EntityDeclaration declaration(TypeElement type) {
-        return declarations.computeIfAbsent(type.getQualifiedName().toString(), name -> reader.read(type));
     }
 }
