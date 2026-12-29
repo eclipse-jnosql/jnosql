@@ -221,6 +221,42 @@ class QueryValidationTest {
     }
 
     @Test
+    @DisplayName("Should keep the entity through parentheses, inherited implementations, typed queries and decimal constants")
+    void shouldResolveEntityContextRobustly() throws Exception {
+        Outcome outcome = compile("""
+                abstract class Base { public Query query(String text) { return null; } }
+                abstract class Custom extends Base implements Template { }
+                class Service {
+                    static final String DECIMAL = "FROM Product WHERE dbad = " + 1.5;
+                    Template template; DocumentTemplate document;
+                    void run(Custom custom) {
+                        (template.select(Product.class)).where("pbad1").eq(1);
+                        (template.select(Product.class).where("name").eq("x")).and("pbad2").eq(1);
+                        template.select((Product.class)).where("pbad3").eq(1);
+                        custom.query("FROM Product WHERE ibad = 1");
+                        template.query(DECIMAL);
+                        document.typedQuery("WHERE tbad = 1", Product.class);
+                        document.typedQuery("WHERE price > 1", Product.class);
+                        document.typedQuery("WHERE anything = 1", Object.class);
+                        template.select(Product.class).where("name.xbad").eq(1);
+                        template.select(Product.class).where("address.city").eq("x").and("address.cbad").eq(1);
+                    }
+                }
+                """);
+
+        assertThat(outcome.success()).isFalse();
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(8)
+                .anySatisfy(message -> assertThat(message).contains("'pbad1'"))
+                .anySatisfy(message -> assertThat(message).contains("'pbad2'"))
+                .anySatisfy(message -> assertThat(message).contains("'pbad3'"))
+                .anySatisfy(message -> assertThat(message).contains("'ibad'"))
+                .anySatisfy(message -> assertThat(message).contains("'dbad'"))
+                .anySatisfy(message -> assertThat(message).contains("'tbad'"))
+                .anySatisfy(message -> assertThat(message).contains("'name.xbad'"))
+                .anySatisfy(message -> assertThat(message).contains("'address.cbad'"));
+    }
+
+    @Test
     @DisplayName("Should report with WARN without failing and report nothing with OFF")
     void shouldHonourModes() throws Exception {
         String code = "class Service { Template template; void run() { template.query(\"FROM Product WHERE missing = 1\");"
