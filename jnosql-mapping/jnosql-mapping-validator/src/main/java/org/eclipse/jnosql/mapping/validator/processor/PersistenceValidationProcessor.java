@@ -22,6 +22,7 @@ import org.eclipse.jnosql.mapping.validator.engine.RepositoryEngines;
 import org.eclipse.jnosql.mapping.validator.engine.ValidationRule;
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContracts;
 import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocation;
+import org.eclipse.jnosql.mapping.validator.invocation.QueryInvocationRules;
 import org.eclipse.jnosql.mapping.validator.model.ConverterCatalog;
 import org.eclipse.jnosql.mapping.validator.model.ConverterDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EmbeddingContext;
@@ -80,11 +81,10 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
     private final Set<String> deferred = new TreeSet<>();
 
     /**
-     * Creates the processor the compiler discovers. No query invocation rule is active yet, so the invocations are not
-     * inspected.
+     * Creates the processor the compiler discovers, with the standard query invocation rules.
      */
     public PersistenceValidationProcessor() {
-        this(List.of());
+        this(QueryInvocationRules.rules());
     }
 
     PersistenceValidationProcessor(List<ValidationRule<QueryInvocation>> invocationRules) {
@@ -108,7 +108,8 @@ public final class PersistenceValidationProcessor extends AbstractProcessor {
                         new RepositoryDeclarationReader(environment.getElementUtils(), descriptors,
                                 new DeclaredAnnotations(environment.getTypeUtils()), entityReader), reporter);
                 if (!invocationRules.isEmpty()) {
-                    QueryInspection.register(environment, MethodContracts.standard(), entityReader,
+                    QueryInspection.register(environment, MethodContracts.standard(),
+                            new EntityContexts(environment.getElementUtils(), entityReader, declarations::values),
                             QueryEngines.of(mode, invocationRules), reporter);
                 }
             }
