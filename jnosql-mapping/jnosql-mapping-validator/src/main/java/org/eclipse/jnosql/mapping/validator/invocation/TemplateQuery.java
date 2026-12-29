@@ -38,8 +38,12 @@ record TemplateQuery(String subject, QueryStatement statement, Optional<EntityCo
         return invocation.argument().value().map(text -> {
             QueryStatement statement = QueryStatementParser.parse(text);
             Optional<EntityContext> entity = statement.valid() && statement.hasEntity()
-                    ? invocation.lookup().find(statement.entity()).value() : Optional.empty();
+                    ? invocation.lookup().find(statement.entity()).value() : implied(statement, invocation);
             return new TemplateQuery(invocation.subject(), statement, entity);
         });
+    }
+
+    private static Optional<EntityContext> implied(QueryStatement statement, QueryInvocation invocation) {
+        return statement.valid() ? invocation.entity().value() : Optional.empty();
     }
 }
