@@ -137,6 +137,18 @@ public final class PersistentAttributes {
     }
 
     /**
+     * Indicates whether the path is a modeled grouping, such as an embedded attribute, that has persistent members.
+     *
+     * @param path the logical path
+     * @return {@code true} when at least one persistent attribute is declared below the path
+     * @throws NullPointerException when {@code path} is {@code null}
+     */
+    public boolean hasMembers(String path) {
+        String prefix = Objects.requireNonNull(path, "path is required") + ".";
+        return properties.keySet().stream().anyMatch(key -> key.startsWith(prefix));
+    }
+
+    /**
      * Returns the effective identifier, which stays absent when the entity has none or several, as the mapping rules
      * report those cases.
      *
