@@ -16,6 +16,7 @@ package org.eclipse.jnosql.mapping.validator.repository;
 
 import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches;
+import org.eclipse.jnosql.mapping.validator.model.EntityNameMatches.Match;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryDeclaration;
 import org.eclipse.jnosql.mapping.validator.model.RepositoryMethod;
 import org.eclipse.jnosql.mapping.validator.model.TypeSignature;
@@ -82,16 +83,18 @@ final class AnnotatedQueries {
         if (!statement.hasEntity()) {
             return entities.inferred(method);
         }
-        List<EntityDeclaration> named = EntityNameMatches.find(statement.entity(), List.of(repository.entities().values()));
-        if (named.isEmpty()) {
-            named = repository.entities().values().stream()
+        Match named = EntityNameMatches.find(statement.entity(), List.of(repository.entities().values()));
+        if (named.kind() == Match.Kind.UNRESOLVED) {
+            List<EntityDeclaration> qualified = repository.entities().values().stream()
                     .filter(declaration -> declaration.isEntity() && declaration.qualifiedName().equals(statement.entity()))
                     .toList();
+            return qualified.size() == 1 ? EntityResolution.resolved(qualified.get(0).qualifiedName(), "named " + statement.entity())
+                    : EntityResolution.of(Status.UNRESOLVED, statement.entity());
         }
-        return switch (named.size()) {
-            case 0 -> EntityResolution.of(Status.UNRESOLVED, statement.entity());
-            case 1 -> EntityResolution.resolved(named.get(0).qualifiedName(), "named " + statement.entity());
-            default -> EntityResolution.of(Status.AMBIGUOUS, statement.entity());
+        return switch (named.kind()) {
+            case RESOLVED -> EntityResolution.resolved(named.entities().get(0).qualifiedName(), "named " + statement.entity());
+            case AMBIGUOUS -> EntityResolution.of(Status.AMBIGUOUS, statement.entity());
+            default -> EntityResolution.of(Status.UNRESOLVED, statement.entity());
         };
     }
 }
