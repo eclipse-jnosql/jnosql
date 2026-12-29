@@ -15,7 +15,6 @@
 package org.eclipse.jnosql.mapping.validator.invocation;
 
 import org.eclipse.jnosql.mapping.validator.invocation.MethodContract.Role;
-import org.eclipse.jnosql.mapping.validator.model.EntityDeclaration;
 
 import java.util.Objects;
 
@@ -29,8 +28,10 @@ import java.util.Objects;
  *                 {@link Role#QUERY_TEXT} or the attribute name for {@link Role#ATTRIBUTE_NAME}; unresolved otherwise
  * @param entity   the entity the invocation addresses: the established entity of a fluent chain, or unresolved when the
  *                 invocation is not part of a direct chain that establishes one
+ * @param lookup   finds the entity a query text names
  */
-public record QueryInvocation(String subject, Role role, StaticValue<String> argument, StaticValue<EntityDeclaration> entity) {
+public record QueryInvocation(String subject, Role role, StaticValue<String> argument, StaticValue<EntityContext> entity,
+                              EntityLookup lookup) {
 
     /**
      * Creates the invocation.
@@ -42,5 +43,6 @@ public record QueryInvocation(String subject, Role role, StaticValue<String> arg
         Objects.requireNonNull(role, "role is required");
         Objects.requireNonNull(argument, "argument is required");
         Objects.requireNonNull(entity, "entity is required");
+        Objects.requireNonNull(lookup, "lookup is required");
     }
 }
