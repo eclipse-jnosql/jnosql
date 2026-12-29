@@ -165,7 +165,7 @@ class RepositoryProcessorTest {
     @DisplayName("Should prefer a logical name over an unrelated class and skip ambiguous names")
     void shouldPreferLogicalAndSkipAmbiguous() throws Exception {
         String code = "@Entity(name = \"Other\") class Product { @Id String id; @Column int price; }"
-                + "@Entity class Other { @Id String id; @Column int stock; }"
+                + "@Entity(\"others\") class Other { @Id String id; @Column int stock; }"
                 + "@Entity(name = \"Twin\") class A { @Id String id; @Column int a; }"
                 + "@Entity(name = \"Twin\") class B { @Id String id; @Column int b; }"
                 + "@Repository interface Products extends CrudRepository<Product, String> {"
@@ -176,6 +176,25 @@ class RepositoryProcessorTest {
         Outcome outcome = ProcessorCompilation.compile(null, code);
 
         assertThat(outcome.errorsOf("QRY-003")).hasSize(1).allMatch(message -> message.contains("stock"));
+    }
+
+    @Test
+    @DisplayName("Should skip attributes when logical and physical names disagree, and still report syntax")
+    void shouldSkipConflictingNames() throws Exception {
+        String code = "@Entity(value = \"inventory\", name = \"CatalogItem\") class Stock { @Id String id; @Column int price; }"
+                + "@Entity(value = \"CatalogItem\", name = \"WarehouseItem\") class Depot { @Id String id; @Column int capacity; }"
+                + "@Repository interface Stocks extends CrudRepository<Stock, String> {"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE capacity > 1\") List<Depot> known();"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE missing > 1\") List<Stock> conflict();"
+                + " @jakarta.data.repository.Query(\"FROM catalogitem WHERE missing > 1\") List<Stock> insensitive();"
+                + " @jakarta.data.repository.Query(\"FROM WarehouseItem WHERE missing > 1\") List<Stock> logical();"
+                + " @jakarta.data.repository.Query(\"FROM inventory WHERE missing > 1\") List<Stock> physical();"
+                + " @jakarta.data.repository.Query(\"FROM CatalogItem WHERE\") List<Stock> broken(); }";
+
+        Outcome outcome = ProcessorCompilation.compile(null, code);
+
+        assertThat(outcome.errorsOf("QRY-003")).hasSize(3);
+        assertThat(outcome.errorsOf("QRY-001")).hasSize(1);
     }
 
     @Test
