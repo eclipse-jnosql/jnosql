@@ -257,6 +257,89 @@ class QueryValidationTest {
     }
 
     @Test
+    @DisplayName("Should resolve the logical entity name and validate each declaration of the entity names")
+    void shouldResolveLogicalEntityNames() throws Exception {
+        Outcome outcome = compile("""
+                @Entity class Plain { @Id String id; @Column String alpha; }
+                @Entity("inventory") class Stocked { @Id String id; @Column String beta; }
+                @Entity(name = "CatalogItem") class Listed { @Id String id; @Column String gamma; }
+                @Entity(value = "warehouse", name = "Goods") class Shelved { @Id String id; @Column String delta; }
+                class Service {
+                    Template template; DocumentTemplate document;
+                    void run() {
+                        template.query("FROM Plain WHERE alpha = 1 AND bad1 = 1");
+                        template.query("FROM Stocked WHERE beta = 1 AND bad2 = 1");
+                        template.query("FROM CatalogItem WHERE gamma = 1 AND bad3 = 1");
+                        document.typedQuery("FROM Goods WHERE delta = 1 AND bad4 = 1", Shelved.class);
+                        template.query("FROM Stocked WHERE beta = 1");
+                        template.query("FROM CatalogItem WHERE gamma = 1");
+                        template.query("FROM Goods WHERE delta = 1");
+                        template.select(Listed.class).where("gamma").eq(1).and("bad5").eq(1);
+                    }
+                }
+                """);
+
+        assertThat(outcome.success()).isFalse();
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(5)
+                .anySatisfy(message -> assertThat(message).contains("'bad1'", "Plain"))
+                .anySatisfy(message -> assertThat(message).contains("'bad2'", "Stocked"))
+                .anySatisfy(message -> assertThat(message).contains("'bad3'", "Listed"))
+                .anySatisfy(message -> assertThat(message).contains("'bad4'", "Shelved"))
+                .anySatisfy(message -> assertThat(message).contains("'bad5'", "Listed"));
+    }
+
+    @Test
+    @DisplayName("Should prefer the logical name over a Java class name or physical name and accept the runtime physical lookup")
+    void shouldPreferLogicalNamesOverCollisions() throws Exception {
+        Outcome outcome = compile("""
+                @Entity(name = "Box") class Parcel { @Id String id; @Column String weight; }
+                @Entity(name = "Crate") class Box { @Id String id; @Column String volume; }
+                @Entity("shelf") class Rack { @Id String id; @Column String slots; }
+                class Goods { }
+                class Service {
+                    Template template;
+                    void run() {
+                        template.query("FROM Box WHERE weight = 1");
+                        template.query("FROM Crate WHERE volume = 1");
+                        template.query("FROM Box WHERE volume = 1");
+                        template.query("FROM shelf WHERE slots = 1");
+                        template.query("FROM SHELF WHERE slotz = 1");
+                        template.query("FROM Goods WHERE anything = 1");
+                    }
+                }
+                """);
+
+        assertThat(outcome.success()).isFalse();
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).hasSize(2)
+                .anySatisfy(message -> assertThat(message).contains("'volume'", "Parcel"))
+                .anySatisfy(message -> assertThat(message).contains("'slotz'", "Rack"));
+    }
+
+    @Test
+    @DisplayName("Should leave an ambiguous logical name unresolved and apply the names of inheritance subclasses")
+    void shouldSkipAmbiguousNamesAndHandleInheritance() throws Exception {
+        Outcome outcome = compile("""
+                @Entity(name = "Twin") class First { @Id String id; @Column String one; }
+                @Entity(name = "Twin") class Second { @Id String id; @Column String two; }
+                @Entity @jakarta.nosql.Inheritance class Animal { @Id String id; @Column String legs; }
+                @Entity("kennel") @jakarta.nosql.DiscriminatorValue("D") class Dog extends Animal { @Column String breed; }
+                class Service {
+                    Template template;
+                    void run() {
+                        template.query("FROM Twin WHERE anything = 1");
+                        template.query("FROM Dog WHERE legs = 1 AND breed = 'x'");
+                        template.query("FROM Dog WHERE wings = 1");
+                        template.query("FROM kennel WHERE wings = 1");
+                    }
+                }
+                """);
+
+        assertThat(outcome.success()).isFalse();
+        assertThat(outcome.messages(Diagnostic.Kind.ERROR)).singleElement()
+                .satisfies(message -> assertThat(message).contains("'wings'", "Dog"));
+    }
+
+    @Test
     @DisplayName("Should report with WARN without failing and report nothing with OFF")
     void shouldHonourModes() throws Exception {
         String code = "class Service { Template template; void run() { template.query(\"FROM Product WHERE missing = 1\");"
