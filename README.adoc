@@ -150,7 +150,7 @@ repositories, Jakarta Query declarations and fluent queries) exclusively at comp
 invalid declarations produce compiler warnings and never fail the build, helping you prepare for JNoSQL 2.0, where the
 default is `ERROR`. The compiler option `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` selects the mode. Java 21
 `javac` discovers the processor from the classpath; since Java 23, including Java 25, the application build must activate
-annotation processing, for example with `<proc>full</proc>` in `maven-compiler-plugin`. Nothing is validated additionally
+annotation processing, for example with `<proc>full</proc>` in `maven-compiler-plugin` (older compilers, such as early Java 17 releases, reject `-proc:full`, so apply it only on Java 23 and later). Nothing is validated additionally
 at startup or during persistence operations, and the runtime behavior is unchanged. See the
 link:PERSISTENCE-VALIDATION.adoc[persistence validation guide].
 
