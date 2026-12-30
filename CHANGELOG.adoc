@@ -8,6 +8,10 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 == [Unreleased]
 
+=== Added
+
+- Add the `jnosql-mapping-validator` module, a compile-time annotation processor that validates entities, repositories, Jakarta Query declarations and fluent queries, included transitively by `jnosql-mapping-core`. The validation defaults to `WARN` in 1.x; `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` selects the mode. See `PERSISTENCE-VALIDATION.adoc`
+
 === Changed
 
 - Improve the human-readable `toString()` of query values, functions and operands, showing literals, parameters, attribute references and scalar expressions without evaluating them or exposing bound values
