@@ -33,6 +33,7 @@
 
     <modules>
         <module>jnosql-mapping-api-core</module>
+        <module>jnosql-mapping-validator</module>
         <module>jnosql-mapping-reflection</module>
         <module>jnosql-mapping-core</module>
         <module>jnosql-mapping-semistructured</module>
@@ -67,5 +68,18 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Activates classpath processors, such as the persistence validator, on every JDK. -->
+                    <proc>full</proc>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

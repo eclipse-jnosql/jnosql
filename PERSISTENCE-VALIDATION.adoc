@@ -1,0 +1,136 @@
+= Persistence Validation
+:toc: auto
+
+Eclipse JNoSQL validates Jakarta NoSQL persistence declarations *exclusively at compile time*, with a standard Java
+annotation processor shipped in `jnosql-mapping-validator`. The processor reports problems as compiler diagnostics at the
+offending source declaration, so a mistake is found while building instead of when the application runs.
+
+The module is brought in transitively by `jnosql-mapping-core`. Applications need no additional dependency.
+
+== Purpose in JNoSQL 1.x
+
+In JNoSQL 1.x the validation defaults to `WARN`. Existing applications keep compiling: invalid declarations are reported as
+compiler warnings, never as errors, unless `ERROR` is requested explicitly. The goal is to help developers identify
+persistence declaration problems and prepare for the migration to JNoSQL 2.0, where the validation defaults to `ERROR`.
+
+Nothing is validated additionally at startup or during persistence operations. No CDI observer, runtime check or
+reflection-based traversal is added, and the runtime behavior that existed before is unchanged. Reflection Mapping and
+JNoSQL Lite require no changes.
+
+== Validation mode
+
+The mode is selected with the compiler option `-Ajnosql.mapping.validation.mode`.
+
+[cols="1,4"]
+|===
+| Mode | Behavior
+
+| `WARN` (default)
+| Reports violations as compiler warnings. The build is not failed.
+
+| `ERROR`
+| Reports violations as compiler errors, failing the build.
+
+| `OFF`
+| Disables the additional validation. No `[JNoSQL ...]` diagnostic is produced.
+|===
+
+An unsupported value is reported as a compiler error that lists the supported values.
+
+[source,xml]
+----
+<plugin>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <compilerArgs>
+            <arg>-Ajnosql.mapping.validation.mode=ERROR</arg>
+        </compilerArgs>
+    </configuration>
+</plugin>
+----
+
+== Activating the annotation processor
+
+The processor is registered through `META-INF/services/javax.annotation.processing.Processor`.
+
+* *Java 17 and 21*: `javac` discovers the processor on the classpath. No extra configuration is needed.
+* *Java 23 and later, including Java 25*: `javac` no longer runs processors discovered on the classpath unless annotation
+processing is requested explicitly. Activate it with `-proc:full`, for example `<proc>full</proc>` in
+`maven-compiler-plugin`, or declare the processor in `annotationProcessorPaths`. Without it the validation silently does
+not run.
+
+[source,xml]
+----
+<plugin>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <proc>full</proc>
+    </configuration>
+</plugin>
+----
+
+JNoSQL's own compiler configuration is not inherited by applications.
+
+== Entity mapping validation
+
+The processor validates entities, identifiers, constructors, attributes, inheritance and embeddables. Every diagnostic has
+a stable identifier, for example:
+
+----
+[JNoSQL ID-002] Customer declares multiple logical identifiers: id and legacyId. Retain a single effective identifier.
+----
+
+[source,java]
+----
+@Entity
+public class Customer {
+    @Id
+    private String id;
+
+    @Id
+    private String legacyId; // ID-002
+}
+----
+
+The rule families are `ENT` (entities), `ID` (identifiers), `CTR` (constructors), `INH` (inheritance)
+and `EMB` (embeddables). Rules for `@Converter` and the `@First` and `@Select` repository annotations exist in the module
+but are not reachable with Jakarta NoSQL 1.0 and Jakarta Data 1.0, which do not provide those types.
+
+== Repository validation
+
+Jakarta Data repositories are validated for their supported annotations, method names, parameters, return types and
+`@Query` declarations (`REP` and `MOD` rules). Parameter and return-type checks that depend on the entity are applied
+only when the entity can be resolved.
+
+== Jakarta Query validation
+
+The text of `@Query` declarations and of the argument of `SemiStructuredTemplate.query(String)` is parsed as Jakarta Query
+(`QRY` rules). Syntax errors are always reported. Entity-dependent checks, such as the existence of attributes and the
+compatibility of operands, run only when the entity is resolved reliably.
+
+Only compile-time constants are inspected. Dynamic queries, built by concatenating non-constant values or received at
+runtime, are skipped.
+
+== Fluent API validation
+
+Standard, vector and time-series fluent queries that use an entity class literal are validated against that entity:
+attribute names, operand types, and the vector and time-series specific clauses, where the corresponding API is available.
+
+== Entity names in Jakarta EE 11
+
+Jakarta NoSQL 1.0 has no `@Entity.name()` property, so the validator resolves the entity named in a query as follows:
+
+. The physical name given by `@Entity.value()`, compared case-insensitively.
+. The Java simple class name or the fully qualified class name.
+
+This follows the lookup of the existing 1.x query execution. If two entities designate the same name, the entity is not
+resolved: the Jakarta Query syntax is still validated and entity-dependent checks are skipped, so a name collision is
+never turned into a false error.
+
+== Limitations
+
+* Only entities visible to the current compilation, and the entities of imported sources, are known. There is no
+classpath-wide scan.
+* Dynamic queries and queries whose entity cannot be resolved get syntax validation only.
+* The additional validation is compile-time only and does not replace the existing runtime checks.
+* Intentionally invalid fixtures, such as those used in tests, produce warnings by design.

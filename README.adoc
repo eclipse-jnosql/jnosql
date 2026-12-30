@@ -142,6 +142,18 @@ Eclipse JNoSQL requires these minimum requirements:
 * https://jakarta.ee/specifications/jsonp/2.2/[Jakarta JSON Processing 2.0] (JSON-P)
 * https://microprofile.io/microprofile-config/[MicroProfile Config]
 
+=== Persistence Validation
+
+JNoSQL validates persistence declarations (entities, identifiers, constructors, inheritance, embeddables, Jakarta Data
+repositories, Jakarta Query declarations and fluent queries) exclusively at compile time, with the annotation processor of
+`jnosql-mapping-validator`, which Mapping Core brings in transitively. In JNoSQL 1.x the default mode is `WARN`:
+invalid declarations produce compiler warnings and never fail the build, helping you prepare for JNoSQL 2.0, where the
+default is `ERROR`. The compiler option `-Ajnosql.mapping.validation.mode=ERROR|WARN|OFF` selects the mode. Java 21
+`javac` discovers the processor from the classpath; since Java 23, including Java 25, the application build must activate
+annotation processing, for example with `<proc>full</proc>` in `maven-compiler-plugin`. Nothing is validated additionally
+at startup or during persistence operations, and the runtime behavior is unchanged. See the
+link:PERSISTENCE-VALIDATION.adoc[persistence validation guide].
+
 === NoSQL Database Types
 
 Eclipse JNoSQL provides common annotations and interfaces. Thus, the same annotations and interfaces, ```Template``` and ```Repository```, will work across the supported NoSQL database types.
