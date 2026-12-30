@@ -69,7 +69,10 @@ not run.
 </plugin>
 ----
 
-JNoSQL's own compiler configuration is not inherited by applications.
+JNoSQL's own compiler configuration is not inherited by applications. The JNoSQL build itself passes `-proc:full` only
+on Java 23 and later, through a JDK-activated profile, because older compilers, such as early Java 17 releases, reject that flag. Do the
+same in an application that must build on several JDKs, for example with a profile activated by `<jdk>[23,)</jdk>` that
+sets the `maven.compiler.proc` property to `full`.
 
 == Entity mapping validation
 
